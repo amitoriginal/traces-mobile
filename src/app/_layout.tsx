@@ -2,9 +2,13 @@ import { NativeTabs } from 'expo-router/native-tabs'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
+import { Platform } from 'react-native'
 import { keepTakingIn } from '../collect/collect'
 import { TracesProvider } from '../traces'
 import { Welcome } from '../ui/Welcome'
+
+/** On an iPhone, a map runs on below the glass of the bars. On Android the bar of the tabs is solid, so everything ends above it. */
+const TO_THE_EDGE = Platform.OS === 'ios'
 
 // The picture stays until there is something to see, so no empty screen flashes up.
 void SplashScreen.preventAutoHideAsync()
@@ -15,7 +19,7 @@ export default function RootLayout() {
     <TracesProvider onReady={SplashScreen.hide}>
       <StatusBar style="auto" />
       <NativeTabs>
-        <NativeTabs.Trigger name="(day)" disableAutomaticContentInsets>
+        <NativeTabs.Trigger name="(day)" disableAutomaticContentInsets={TO_THE_EDGE}>
           <NativeTabs.Trigger.Icon sf="clock.fill" md="schedule" />
           <NativeTabs.Trigger.Label>Day</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
@@ -23,7 +27,7 @@ export default function RootLayout() {
           <NativeTabs.Trigger.Icon sf="book.closed.fill" md="menu_book" />
           <NativeTabs.Trigger.Label>Diary</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="(map)" disableAutomaticContentInsets>
+        <NativeTabs.Trigger name="(map)" disableAutomaticContentInsets={TO_THE_EDGE}>
           <NativeTabs.Trigger.Icon sf="map.fill" md="map" />
           <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>

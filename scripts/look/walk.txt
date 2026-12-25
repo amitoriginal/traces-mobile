@@ -1,0 +1,256 @@
+# What a person does in the app, one step a line. android.mjs and iphone/Look.swift both follow it and photograph what they see.
+#
+#   == name          a part, which can also be walked alone
+#   fresh, start     open the app for the first time, or again
+#   open page        go to a page by its address
+#   tap words        tap what says these words, or begins with them
+#   see, gone words  they have to be there, or must not be
+#   photo name       wait swipe type back allow    dark light    text large, text normal
+#
+# A step for one kind of phone begins with ios: or android:
+
+== welcome
+fresh
+see Welcome to Traces
+photo welcome
+tap Look around
+wait 8
+photo day
+
+== day
+open day/2026-12-24
+wait 5
+swipe up
+photo day-2
+swipe up
+swipe up
+photo day-3
+tap Show each hour
+wait 1
+photo day-hours
+swipe up
+swipe up
+swipe up
+photo day-end
+
+== diary
+open diary
+wait 1
+photo diary
+swipe up
+swipe up
+photo diary-2
+swipe down
+swipe down
+swipe down
+tap Trips
+wait 1
+photo trips
+tap The year 2026
+wait 6
+photo year
+swipe up
+photo year-2
+swipe up
+swipe up
+photo year-3
+back
+tap Madrid, the conference
+wait 6
+photo trip
+swipe up
+swipe up
+photo trip-2
+back
+see Trips
+
+== map
+open map
+wait 6
+photo map
+tap Steps
+wait 1
+photo map-steps
+tap Lisbon:
+wait 1
+photo map-chosen
+swipe up
+photo map-below
+tap As a list
+wait 1
+photo map-list
+back
+tap All time
+wait 1
+photo map-period
+tap 90 days
+wait 3
+photo map-90
+open name-places
+wait 5
+photo name-places
+
+== trends
+open trends
+wait 1
+photo trends
+tap 90 days
+wait 1
+photo trends-period
+tap 1 year
+wait 1
+photo trends-year
+tap Show table
+photo trends-table
+tap Cities
+wait 1
+photo cities
+swipe up
+photo cities-2
+swipe up
+photo cities-3
+swipe up
+swipe up
+photo cities-4
+swipe down
+swipe down
+swipe down
+swipe down
+swipe down
+tap Movement
+wait 1
+photo movement
+swipe up
+photo movement-2
+swipe up
+photo movement-3
+swipe down
+swipe down
+swipe down
+tap Screen
+wait 1
+photo screen
+swipe up
+photo screen-2
+
+== data
+open data
+wait 1
+photo data
+swipe up
+photo data-2
+tap Files
+wait 1
+photo files
+back
+tap Settings
+wait 1
+photo settings
+back
+ios: tap Shortcuts
+ios: wait 1
+ios: photo shortcuts
+ios: back
+tap About Traces
+wait 1
+photo about
+swipe up
+photo about-2
+
+== dark
+dark
+open day/2026-12-24
+wait 6
+photo dark-day
+open diary
+wait 1
+photo dark-diary
+open map
+wait 5
+photo dark-map
+open trends
+wait 1
+photo dark-trends
+open data
+wait 1
+photo dark-data
+light
+
+== large
+text large
+open day/2026-12-24
+wait 6
+photo large-day
+swipe up
+photo large-day-2
+swipe up
+photo large-day-3
+open diary
+wait 1
+photo large-diary
+open map
+wait 5
+photo large-map
+open trends
+wait 1
+photo large-trends
+swipe up
+photo large-trends-2
+open data
+wait 1
+photo large-data
+open settings
+wait 1
+photo large-settings
+text normal
+
+== check
+open check
+wait 25
+see Done
+
+== own
+open check?own=1
+wait 6
+see Stored
+open data
+wait 1
+photo own-data
+swipe up
+photo own-data-2
+open files
+wait 1
+photo own-files
+open entries
+wait 1
+photo own-entries
+open day
+wait 5
+photo own-day
+open diary
+wait 1
+photo own-diary
+open map
+wait 6
+photo own-map
+open name-places
+wait 5
+photo own-name-places
+
+== collect
+fresh
+tap Use my own data
+wait 1
+photo collect
+tap Places
+allow
+wait 1
+photo collect-places
+tap Steps
+allow
+wait 1
+photo collect-steps
+tap Photo places
+allow
+wait 2
+photo collect-on
