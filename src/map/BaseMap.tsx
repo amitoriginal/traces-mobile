@@ -20,15 +20,19 @@ export interface Seen { view: View; size: Size }
  * The map below everything. `closest` is how far it zooms in by itself, and `covered` what floats on it. With `still`, one finger
  * scrolls the page and doesn't move the map, as in a list. Two fingers still zoom.
  */
-export function BaseMap({ ref, places, closest, covered, still = false, onSeen, onPress, children }: {
+export function BaseMap({ ref, places, closest, covered, still = false, onSeen, onPress, over, children }: {
   ref?: Ref<MapHandle>
   /** Where the map begins. */
   places: Position[]
   closest: number
   covered: Covered
   still?: boolean
-  onSeen?: (seen: Seen) => void
-  onPress?: () => void
+  /** The map shows something else now. `byHand` says that a finger moved it. */
+  onSeen?: (seen: Seen, byHand: boolean) => void
+  /** The map was tapped, at a point in the map. */
+  onPress?: (point: [x: number, y: number]) => void
+  /** What lies over the map without being a part of it. */
+  over?: ReactNode
   children?: ReactNode | ((drawing: Drawing) => ReactNode)
 }) {
   const drawing = useDrawing()
@@ -71,7 +75,7 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
     const before = now.current
     const view: View = { center: [center[0], center[1]], zoom, bearing, pitch }
     now.current = view
-    onSeen?.({ view, size })
+    onSeen?.({ view, size }, userInteraction)
     if (!isOver || !userInteraction || !tilted) return
     if (before && Math.abs(before.zoom - zoom) < 0.01 && Math.abs(before.pitch - pitch) > 1) byHand.current = true
     // Whoever zooms in by hand sees the buildings rise, too.
@@ -95,7 +99,7 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
           logo={false}
           compass={false}
           scaleBar={false}
-          onPress={onPress}
+          onPress={({ nativeEvent: { point } }) => onPress?.([point[0], point[1]])}
           onRegionIsChanging={event => seen(event, false)}
           onRegionDidChange={event => seen(event, true)}
         >
@@ -103,6 +107,7 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
           {typeof children === 'function' ? children(drawing) : children}
         </Map>
       )}
+      {over}
     </Box>
   )
 }

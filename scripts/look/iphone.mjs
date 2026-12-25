@@ -31,7 +31,7 @@ else console.log(walked.stdout.slice(-6000), walked.stderr.slice(-3000))
 // What the page Check worked out, what the app said, and why it broke off, if it did.
 const own = join(simctl('get_app_container', phone.udid, APP, 'data').trim(), 'Documents')
 if (existsSync(join(own, 'check'))) cpSync(join(own, 'check'), join(OUT, 'check'), { recursive: true })
-writeFileSync(join(OUT, 'app.log'), simctl('spawn', phone.udid, 'log', 'show', '--last', '40m', '--style', 'compact', '--predicate', `process == "Traces" AND (subsystem BEGINSWITH "com.facebook.react" OR subsystem BEGINSWITH "${APP}" OR subsystem BEGINSWITH "dev.expo" OR messageType >= 16)`))
+writeFileSync(join(OUT, 'app.log'), simctl('spawn', phone.udid, 'log', 'show', '--last', '40m', '--style', 'compact', '--predicate', 'process == "Traces" AND NOT (subsystem BEGINSWITH "com.apple.") AND messageType >= 1'))
 const reports = join(homedir(), 'Library/Logs/DiagnosticReports')
 for (const name of existsSync(reports) ? readdirSync(reports).filter(n => n.startsWith('Traces')) : []) {
   console.log('It broke off:', name)

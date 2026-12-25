@@ -74,14 +74,16 @@ const steps = {
   dark: () => { shell('cmd', 'uimode', 'night', 'yes') },
   light: () => { shell('cmd', 'uimode', 'night', 'no') },
   text: async size => { shell('settings', 'put', 'system', 'font_scale', size === 'large' ? '2.0' : '1.0'); await wait(1.5) },
-  // The questions of the phone itself, one after the other, as long as there are any.
+  // The questions of the phone itself, one after the other, as long as there are any. "Allow all" is a switch, so it is only tapped once.
   allow: async () => {
-    for (let i = 0; i < 4; i++) {
-      const all = onScreen()
-      const yes = ['While using the app', 'Allow all', 'Allow all the time', 'Allow'].map(words => all.find(n => n.words.includes(words))).find(Boolean)
-      if (!yes) return
-      shell('input', 'tap', String((yes.left + yes.right) >> 1), String((yes.top + yes.bottom) >> 1))
+    const answers = ['Get started', 'While using the app', 'Allow all', 'Allow all the time', 'Allow']
+    for (;;) {
       await wait(1.5)
+      const all = onScreen()
+      const yes = answers.map(words => all.find(n => n.words.includes(words))).find(Boolean)
+      if (!yes) return
+      answers.splice(answers.findIndex(words => yes.words.includes(words)), 1)
+      shell('input', 'tap', String((yes.left + yes.right) >> 1), String((yes.top + yes.bottom) >> 1))
     }
   },
 }

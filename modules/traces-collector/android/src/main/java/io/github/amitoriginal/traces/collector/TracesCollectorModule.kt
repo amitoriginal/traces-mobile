@@ -41,10 +41,10 @@ class TracesCollectorModule : Module() {
 
     RegisterActivityContracts { stepsQuestion = registerForActivityResult(AskForSteps()) }
 
-    // `partly`: places only while the app is open, or only some of the photos.
+    // `partly`: places only while the app is open, or only some of the photos. `rough`: places are off by kilometers.
     AsyncFunction("access") Coroutine { source: String ->
       when (source) {
-        "places" -> if (Places.mayAlways(context)) "granted" else if (Places.mayWhileOpen(context)) "partly" else "unasked"
+        "places" -> if (!Places.mayWhileOpen(context)) "unasked" else if (!Places.isExact(context)) "rough" else if (Places.mayAlways(context)) "granted" else "partly"
         "photos" -> Photos.access(context)
         "steps" -> Steps.access(context)
         "screen" -> if (ScreenTime.isAllowed(context)) "granted" else "unasked"
@@ -56,7 +56,7 @@ class TracesCollectorModule : Module() {
       when (source) {
         // Android asks in two steps: first for the time while the app is open, and only then for always.
         "places" -> when {
-          !Places.mayWhileOpen(context) -> if (!question(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) openSettings()
+          !Places.isExact(context) -> if (!question(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) openSettings()
           Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Places.mayAlways(context) -> if (!question(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) openSettings()
         }
         "photos" -> if (!question(*Photos.permissions)) openSettings()

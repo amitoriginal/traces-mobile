@@ -10,7 +10,7 @@ import { mainCities, typicalDay, usualJourney, type Journey, type Save } from '.
 import { buckets, change, lastFullDay, period, photoSeries, weekdayPattern } from '../src/stats/daily'
 import { tellDay } from '../src/stats/day'
 import { inSight, mapBubbles } from '../src/stats/mapData'
-import { counted, formatDuration, knownFor, formatPercent, formatSpan, formatThousands, formatTripDays } from '../src/ui/format'
+import { counted, formatDuration, knownFor, formatPercent, formatSpan, formatThousands, formatTimes, formatTripDays } from '../src/ui/format'
 import { at, dataset, GRAZ, HOME, modelOf, MORNING_NOON_NIGHT, OFFICE, photos, plain, run, said, saves, shot, track, VIENNA } from './madeUp'
 
 const DAY = '2026-03-04'
@@ -200,6 +200,14 @@ describe('numbers and times in words', () => {
     expect([9 * 60 + 5, 30, 23 * 60 + 59].map(m => Number(digits(formatClock(m)).split(' ').at(-1)))).toEqual([5, 30, 59])
     expect([9 * 60 + 5, 15 * 60].map(m => Number(digits(formatClock(m)).split(' ')[0]) % 12)).toEqual([9, 3])
     expect(digits(formatDay('2026-12-16', { day: 'numeric', month: 'numeric', year: 'numeric' })).split(' ').map(Number).sort((a, b) => a - b)).toEqual([12, 16, 2026])
+  })
+
+  it('say from when to when, and on a trip the day only once if it is the same', () => {
+    const [clock, day] = [formatClock, (minute: number) => `day ${Math.floor(minute / 1440)}`]
+    expect([formatTimes(422, 480), formatTimes(780, 780)]).toEqual([`${clock(422)} to ${clock(480)}`, clock(780)])
+    expect(formatTimes(780, 780, day)).toBe(`${clock(780)} on day 0`)
+    expect(formatTimes(1440 + 780, 1440 + 870, day)).toBe(`${clock(780)} to ${clock(870)} on day 1`)
+    expect(formatTimes(1272, 1440 + 520, day)).toBe(`${clock(1272)} on day 0 to ${clock(520)} on day 1`)
   })
 
   it('round, and say days and hours', () => {

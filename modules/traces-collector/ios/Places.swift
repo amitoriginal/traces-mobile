@@ -16,6 +16,8 @@ public final class Places: NSObject, CLLocationManagerDelegate {
   private static let still: TimeInterval = 6 * 60 * 60
   /// Two reports are about the same visit when their arrival differs by less.
   private static let same: TimeInterval = 60
+  /// A position that is this far off, in meters, says nothing about a place.
+  private static let tooRough: CLLocationAccuracy = 400
 
   private let manager = CLLocationManager()
   private let defaults = UserDefaults.standard
@@ -24,6 +26,8 @@ public final class Places: NSObject, CLLocationManagerDelegate {
 
   var isOn: Bool { defaults.bool(forKey: Self.isOnKey) }
   var status: CLAuthorizationStatus { manager.authorizationStatus }
+  /// Someone can tell an app only roughly where they are. Then it is off by kilometers, and no place can be known from it.
+  var isExact: Bool { manager.accuracyAuthorization == .fullAccuracy }
 
   private override init() {
     super.init()
@@ -54,7 +58,7 @@ public final class Places: NSObject, CLLocationManagerDelegate {
 
   /// Saves the place where the iPhone is now, when someone opens the app.
   func saveNow() async throws {
-    guard isOn, let here = await locate() else { return }
+    guard isOn, let here = await locate(), here.horizontalAccuracy <= Self.tooRough else { return }
     try write(here.coordinate, at: here.timestamp)
   }
 
@@ -63,14 +67,15 @@ public final class Places: NSObject, CLLocationManagerDelegate {
     let text = word.components(separatedBy: CharacterSet(charactersIn: "|\n\r")).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     guard !text.isEmpty else { return }
     // What the iPhone knows already is good enough. Looking for a better place could take longer than an automation may.
-    guard let place = manager.location?.coordinate ?? lastWritten() else { throw NoPlaceYet() }
+    let here = manager.location.flatMap { $0.horizontalAccuracy <= Self.tooRough ? $0.coordinate : nil }
+    guard let place = here ?? lastWritten() else { throw NoPlaceYet() }
     try write(place, at: Date(), extra: "event \(text)")
   }
 
   // MARK: What iOS reports
 
   public func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
-    guard isOn else { return }
+    guard isOn, isExact else { return }
     do { try note(visit) } catch { NSLog("Traces could not write a visit down: \(error)") }
   }
 

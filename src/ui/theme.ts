@@ -38,21 +38,23 @@ const IOS_DARK: SurfaceColors = {
   page: '#000000', card: '#1c1c1e', ink: '#efefef', soft: '#9c9ca1', line: '#303033', wash: 'rgba(118, 118, 128, 0.24)', onWash: '#efefef',
   tint: '#4ba3ff', onTint: '#00203f', good: '#4cc25c', critical: '#ff6b6f',
 }
-const material = Color.android.dynamic
+const { dynamic } = Color.android
+/** Each of them is looked up for how the phone is right now, light or dark. */
 const android = (): SurfaceColors => ({
-  page: material.surfaceContainer, card: material.surfaceBright, ink: material.onSurface, soft: material.onSurfaceVariant, line: material.outlineVariant,
-  wash: material.secondaryContainer, onWash: material.onSecondaryContainer, tint: material.primary, onTint: material.onPrimary, good: material.tertiary, critical: material.error,
+  page: dynamic.surfaceContainer, card: dynamic.surfaceBright, ink: dynamic.onSurface, soft: dynamic.onSurfaceVariant, line: dynamic.outlineVariant,
+  wash: dynamic.secondaryContainer, onWash: dynamic.onSecondaryContainer, tint: dynamic.primary, onTint: dynamic.onPrimary, good: dynamic.tertiary, critical: dynamic.error,
 })
 
 export interface Theme extends SurfaceColors { dark: boolean; data: DataColors }
 
-const THEMES: Record<'light' | 'dark', Theme> = {
-  light: { ...(Platform.OS === 'ios' ? IOS_LIGHT : android()), dark: false, data: DATA_LIGHT },
-  dark: { ...(Platform.OS === 'ios' ? IOS_DARK : android()), dark: true, data: DATA_DARK },
-}
+/** Made when they are first needed, because Android only names the colors of the mode it is in. */
+const themes: { light?: Theme; dark?: Theme } = {}
+const themeOf = (dark: boolean) => (themes[dark ? 'dark' : 'light'] ??= dark
+  ? { ...(Platform.OS === 'ios' ? IOS_DARK : android()), dark, data: DATA_DARK }
+  : { ...(Platform.OS === 'ios' ? IOS_LIGHT : android()), dark, data: DATA_LIGHT })
 
 /** The colors for now. A screen that uses them is drawn again when the phone turns dark. */
-export const useTheme = (): Theme => THEMES[useColorScheme() === 'dark' ? 'dark' : 'light']
+export const useTheme = (): Theme => themeOf(useColorScheme() === 'dark')
 
 /** The sizes of text, as each system names them. All of them grow with the size that is set on the phone. */
 export const LOOKS = Platform.select({

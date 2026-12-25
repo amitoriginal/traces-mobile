@@ -53,15 +53,16 @@ function SourceRow({ source }: { source: Source }) {
     : !on ? undefined
       : access === 'denied' ? { text: `Your ${PHONE} doesn’t allow it. You can change that in its settings.`, button: 'Open settings', act: () => Linking.openSettings() }
         : access === 'unasked' ? { text: `Your ${PHONE} hasn’t been told yet that this is all right.`, button: 'Allow it', act: () => turnOn(source) }
-          : access === 'partly' && source === 'places' ? { text: 'Now only while Traces is open. To save places by itself, it has to be allowed always.', button: 'Allow always', act: () => turnOn(source) }
-            : access === 'partly' ? { text: 'Traces sees only the photos you picked.', button: 'Change that', act: () => Linking.openSettings() }
-              : state?.failed ? { text: 'It didn’t work the last time.', button: 'Try again', act: () => turnOn(source) } : undefined
+          : access === 'rough' ? { text: `Your ${PHONE} tells Traces only roughly where it is, and that says nothing about a place. It has to be allowed exactly.`, ...(Platform.OS === 'ios' ? { button: 'Open settings', act: () => Linking.openSettings() } : { button: 'Allow exactly', act: () => turnOn(source) }) }
+            : access === 'partly' && source === 'places' ? { text: 'Now only while Traces is open. To save places by itself, it has to be allowed always.', button: 'Allow always', act: () => turnOn(source) }
+              : access === 'partly' ? { text: 'Traces sees only the photos you picked.', button: 'Change that', act: () => Linking.openSettings() }
+                : state?.failed ? { text: 'It didn’t work the last time.', button: 'Try again', act: () => turnOn(source) } : undefined
   return (
     <View style={styles.source}>
       <Toggle label={name} detail={what} on={on} disabled={!state || busy || access === 'unavailable'} onChange={next => act(() => (next ? turnOn(source) : turnOff(source)))} />
       {missing && <Text look="note" tone="soft">{missing.text}</Text>}
       {missing?.button && <View style={styles.start}><SmallButton title={missing.button} label={`${missing.button}: ${name}`} onPress={() => act(missing.act)} /></View>}
-      {on && !missing && <Text look="note" tone="soft">{last ? `Saved up to ${last === today ? 'today' : dayOf(last, today)}.` : source === 'steps' ? `Nothing came from ${HEALTH} yet.` : 'Nothing yet.'}</Text>}
+      {on && !missing && <Text look="note" tone="soft">{busy ? 'Reading what is there already…' : last ? `Saved up to ${last === today ? 'today' : dayOf(last, today)}.` : source === 'steps' ? `Nothing came from ${HEALTH} yet.` : 'Nothing yet.'}</Text>}
     </View>
   )
 }

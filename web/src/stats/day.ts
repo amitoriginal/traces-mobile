@@ -184,6 +184,12 @@ export function tellDay(data: DaySource, day: DayKey, spots: Map<string, Spot>, 
   }
 }
 
+/**
+ * A stop that someone opened, after the day was read again. A new name can join its place with one nearby, and then that is
+ * another place, so it is found by its time.
+ */
+export const sameStop = (stops: Stop[], { spot, from }: Stop) => stops.find(s => s.spot.id === spot.id) ?? stops.find(s => s.from <= from && from <= s.to)
+
 /** Where the person was at a given minute: the last save before it. Nothing is guessed between saves. */
 export const placeAt = (route: RoutePoint[], minute: number) => route.findLast(p => p.minute <= minute)
 

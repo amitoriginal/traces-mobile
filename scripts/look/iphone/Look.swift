@@ -8,6 +8,13 @@ final class Look: XCTestCase {
   private var report: [String] = []
   private var problems = 0
 
+  private struct Found {
+    let words: String
+    let place: CGRect
+    /// The bars of the iPhone float above the page, and what lies below them can't be tapped there.
+    let isInBar: Bool
+  }
+
   override func setUp() {
     continueAfterFailure = true
   }
@@ -15,11 +22,13 @@ final class Look: XCTestCase {
   func testWalk() throws {
     let walk = try String(contentsOf: folder.appendingPathComponent("walk.txt"), encoding: .utf8)
     let wanted = (ProcessInfo.processInfo.environment["PARTS"] ?? "").split(separator: " ").map(String.init)
+    let began = Date()
     var part = ""
+    if !wanted.isEmpty { app.launch() }
     for line in walk.components(separatedBy: .newlines) {
       if line.hasPrefix("== ") {
         part = String(line.dropFirst(3))
-        if wanted.isEmpty || wanted.contains(part) { say("== \(part)") }
+        if wanted.isEmpty || wanted.contains(part) { say("== \(part), after \(Int(-began.timeIntervalSinceNow)) s") }
         continue
       }
       if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("android: ") || !(wanted.isEmpty || wanted.contains(part)) { continue }
@@ -43,12 +52,19 @@ final class Look: XCTestCase {
       pause(4)
     case "open":
       guard let address = URL(string: "traces://\(value)") else { return }
-      app.open(address)
+      // Through the system, as from another app. It asks first whether Traces may open.
+      XCUIDevice.shared.system.open(address)
+      for _ in 0..<8 {
+        pause(0.5)
+        if let (_, place, found) = nextAnswer(["Open"], in: [system]) {
+          tap(found, in: place)
+          break
+        }
+      }
       pause(1.5)
     case "tap":
-      guard let found = find(value) else { return miss(value) }
-      // Without asking whether it can be tapped, because a map under glass makes the system unsure of it.
-      found.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      guard let found = reach(value) else { return miss(value) }
+      tap(found, in: app)
       pause(0.7)
     case "see":
       if find(value) == nil { miss(value) }
@@ -62,14 +78,12 @@ final class Look: XCTestCase {
     case "wait":
       pause(Double(value) ?? 1)
     case "swipe":
-      let (from, to) = value == "up" ? (0.74, 0.3) : (0.3, 0.74)
-      at(0.5, from).press(forDuration: 0.05, thenDragTo: at(0.5, to))
-      pause(0.9)
+      if value == "up" { slide(from: 0.74, to: 0.3) } else { slide(from: 0.3, to: 0.74) }
     case "type":
       app.typeText(value)
       pause(0.5)
     case "back":
-      at(0.0, 0.5).press(forDuration: 0.05, thenDragTo: at(0.85, 0.5))
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
       pause(1)
     case "allow":
       allow()
@@ -90,38 +104,76 @@ final class Look: XCTestCase {
     Thread.sleep(forTimeInterval: seconds)
   }
 
-  private func at(_ x: Double, _ y: Double) -> XCUICoordinate {
-    app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+  private func tap(_ found: Found, in place: XCUIApplication) {
+    place.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: found.place.midX, dy: found.place.midY)).tap()
   }
 
-  /// What says exactly these words, or begins with them, or has them in it. A space that never breaks counts as a space.
-  private func find(_ words: String, patient: Bool = true) -> XCUIElement? {
-    for i in 0..<(patient ? 6 : 1) {
-      if i > 0 { pause(0.6) }
-      for rule in ["label ==[c] %@ OR value == %@", "label BEGINSWITH[c] %@ OR value BEGINSWITH %@", "label CONTAINS[c] %@ OR value CONTAINS %@"] {
-        for spaced in [words, words.replacingOccurrences(of: " ", with: "\u{00a0}")] {
-          let all = app.descendants(matching: .any).matching(NSPredicate(format: rule, spaced, spaced)).allElementsBoundByIndex
-          let window = app.frame
-          if let found = all.last(where: { $0.exists && !$0.frame.isEmpty && window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) { return found }
-        }
+  private func slide(from: Double, to: Double) {
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+    pause(0.9)
+  }
+
+  /// Everything on screen that says something. The iPhone is asked once, because every single question takes long.
+  private func onScreen(of place: XCUIApplication) -> [Found] {
+    guard let whole = try? place.snapshot() else { return [] }
+    var all: [Found] = []
+    func collect(_ node: any XCUIElementSnapshot, _ isInBar: Bool) {
+      let isBar = isInBar || [.tabBar, .navigationBar, .alert, .sheet, .menu, .popover].contains(node.elementType)
+      for words in Set([node.label, node.value as? String ?? ""]) where !words.isEmpty && whole.frame.contains(CGPoint(x: node.frame.midX, y: node.frame.midY)) && !node.frame.isEmpty {
+        // A space that never breaks counts as a space.
+        all.append(Found(words: words.replacingOccurrences(of: "\u{00a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " "), place: node.frame, isInBar: isBar))
       }
+      node.children.forEach { collect($0, isBar) }
+    }
+    collect(whole, false)
+    return all
+  }
+
+  /// What says exactly these words, or begins with them, or has them in it.
+  private func find(_ words: String, patient: Bool = true) -> Found? {
+    for i in 0..<(patient ? 7 : 1) {
+      if i > 0 { pause(0.6) }
+      let all = onScreen(of: app)
+      if let found = all.first(where: { $0.words == words }) ?? all.first(where: { $0.words.hasPrefix(words) }) ?? all.first(where: { $0.words.contains(words) }) { return found }
     }
     return nil
   }
 
-  private func miss(_ words: String) {
-    problems += 1
-    let all = app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map(\.label).filter { !$0.isEmpty }
-    say("   NOT THERE: \(words)\n   but: \(String(all.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: " | ").prefix(900)))")
+  /// Finds it, and moves the page until it lies neither under the title nor under the bar of the tabs.
+  private func reach(_ words: String) -> Found? {
+    var found = find(words)
+    for _ in 0..<4 {
+      guard let now = found, !now.isInBar else { break }
+      if now.place.midY > app.frame.height - 100 { slide(from: 0.6, to: 0.45) } else if now.place.midY < 60 { slide(from: 0.45, to: 0.6) } else { break }
+      found = find(words)
+    }
+    return found
   }
 
-  /// The questions of the phone itself, one after the other, as long as there are any.
+  private func miss(_ words: String) {
+    problems += 1
+    let all = onScreen(of: app).map(\.words).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    say("   NOT THERE: \(words)\n   but: \(all.joined(separator: " | ").prefix(900))")
+  }
+
+  /// The questions of the phone itself, one after the other, as long as there are any. "Turn On All" is a switch, so each is only tapped once.
   private func allow() {
-    for _ in 0..<5 {
-      pause(1.2)
-      let answers = ["Allow While Using App", "Change to Always Allow", "Allow Full Access", "Turn On All", "Allow", "OK"]
-      guard let yes = [system, app].lazy.flatMap({ place in answers.map { place.buttons[$0].firstMatch } }).first(where: { $0.exists && $0.isEnabled }) else { return }
-      yes.tap()
+    var answers = ["Allow While Using App", "Change to Always Allow", "Allow Full Access", "Turn On All", "Allow", "OK"]
+    while true {
+      pause(1.5)
+      guard let (words, place, found) = nextAnswer(answers, in: [system, app]) else { return }
+      answers.removeAll { $0 == words }
+      tap(found, in: place)
     }
+  }
+
+  private func nextAnswer(_ answers: [String], in places: [XCUIApplication]) -> (String, XCUIApplication, Found)? {
+    let seen = places.map { ($0, onScreen(of: $0)) }
+    for words in answers {
+      for (place, all) in seen {
+        if let found = all.first(where: { $0.words == words }) { return (words, place, found) }
+      }
+    }
+    return nil
   }
 }

@@ -19,13 +19,13 @@ public final class TracesCollectorModule: Module {
     OnStartObserving { Places.shared.onChange = { [weak self] in self?.sendEvent("change") } }
     OnStopObserving { Places.shared.onChange = nil }
 
-    /// `partly`: places only while the app is open, or only some of the photos.
+    /// `partly`: places only while the app is open, or only some of the photos. `rough`: places are off by kilometers.
     AsyncFunction("access") { (source: String) async throws -> String in
       switch source {
       case "places":
         switch Places.shared.status {
-        case .authorizedAlways: return "granted"
-        case .authorizedWhenInUse: return "partly"
+        case .authorizedAlways: return Places.shared.isExact ? "granted" : "rough"
+        case .authorizedWhenInUse: return Places.shared.isExact ? "partly" : "rough"
         case .notDetermined: return "unasked"
         default: return "denied"
         }

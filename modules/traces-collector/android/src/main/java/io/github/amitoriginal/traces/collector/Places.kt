@@ -40,6 +40,8 @@ internal object Places {
 
   fun isOn(context: Context) = notes(context).getBoolean(ON, false)
   fun mayWhileOpen(context: Context) = has(context, Manifest.permission.ACCESS_FINE_LOCATION) || has(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+  /** Someone can tell an app only roughly where they are. Then it is off by kilometers, and no place can be known from it. */
+  fun isExact(context: Context) = has(context, Manifest.permission.ACCESS_FINE_LOCATION)
   fun mayAlways(context: Context) = mayWhileOpen(context) && (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || has(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION))
 
   fun start(context: Context) {
@@ -56,7 +58,7 @@ internal object Places {
 
   /** Looks where the phone is, and writes down what that tells. */
   suspend fun saveNow(context: Context) {
-    if (!isOn(context) || !mayWhileOpen(context)) return
+    if (!isOn(context) || !isExact(context)) return
     val here = withTimeoutOrNull(PATIENCE) { locate(context) } ?: return
     if (here.accuracy <= Stays.TOO_ROUGH) note(context, Seen(here.latitude, here.longitude, here.time), here.accuracy)
   }
@@ -84,7 +86,7 @@ internal object Places {
     val sources = buildList {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
       add(LocationManager.NETWORK_PROVIDER)
-      if (has(context, Manifest.permission.ACCESS_FINE_LOCATION)) add(LocationManager.GPS_PROVIDER)
+      add(LocationManager.GPS_PROVIDER)
     }.filter { LocationManagerCompat.hasProvider(manager, it) && manager.isProviderEnabled(it) }
     sources.mapNotNull(manager::getLastKnownLocation).filter { System.currentTimeMillis() - it.time < FRESH }.minByOrNull { it.accuracy }?.let { return it }
     for (source in sources) {

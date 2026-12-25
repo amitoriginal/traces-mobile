@@ -42,10 +42,10 @@ export function Welcome() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  words: { flexGrow: 1, alignItems: 'center', gap: 8, paddingHorizontal: 26, paddingTop: 52, paddingBottom: 20 },
-  icon: { width: 92, height: 92, marginBottom: 14 },
+  words: { flexGrow: 1, alignItems: 'center', gap: 8, paddingHorizontal: 26, paddingTop: 36, paddingBottom: 16 },
+  icon: { width: 84, height: 84, marginBottom: 10 },
   center: { textAlign: 'center' },
   intro: { maxWidth: 330, marginTop: 8 },
-  promises: { alignSelf: 'stretch', gap: 20, marginTop: 26, marginBottom: 22 },
+  promises: { alignSelf: 'stretch', gap: 15, marginTop: 18, marginBottom: 12 },
   buttons: { gap: 10, paddingHorizontal: 26, paddingTop: 10 },
 })

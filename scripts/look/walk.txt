@@ -12,6 +12,7 @@
 == welcome
 fresh
 see Welcome to Traces
+wait 2
 photo welcome
 tap Look around
 wait 8
@@ -20,6 +21,13 @@ photo day
 == day
 open day/2026-12-24
 wait 5
+tap 2 Work
+wait 1
+photo day-place
+tap 3 Gym
+wait 1
+photo day-place-2
+tap 3 Gym
 swipe up
 photo day-2
 swipe up
@@ -151,6 +159,7 @@ ios: tap Shortcuts
 ios: wait 1
 ios: photo shortcuts
 ios: back
+swipe up
 tap About Traces
 wait 1
 photo about
@@ -224,7 +233,7 @@ photo own-files
 open entries
 wait 1
 photo own-entries
-open day
+open
 wait 5
 photo own-day
 open diary
@@ -239,18 +248,26 @@ photo own-name-places
 
 == collect
 fresh
+see Welcome to Traces
+wait 2
 tap Use my own data
-wait 1
+wait 2
 photo collect
 tap Places
 allow
-wait 1
+wait 2
 photo collect-places
+android: tap Allow always
+android: tap Allow all the time
+android: back
 tap Steps
 allow
-wait 1
+wait 2
 photo collect-steps
 tap Photo places
 allow
-wait 2
-photo collect-on
+wait 3
+photo collect-photos
+android: tap Screen time
+android: wait 2
+android: photo collect-screen

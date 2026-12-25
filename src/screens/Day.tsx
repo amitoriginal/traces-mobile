@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
-import { StyleSheet, View, type ScrollViewInstance } from 'react-native'
+import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import { DAY_MINUTES, formatClock, formatDay } from '@web/data/dates'
 import { markDay, nameSpot, nameTrip, writeNote } from '@web/data/db'
 import { kindBeside, MARK_NAMES, MARKS } from '@web/data/entries'
@@ -8,16 +8,16 @@ import type { DayKey, DayMark } from '@web/data/types'
 import { lastSeen, tellDay, type DayStory, type Entry, type EntryKind } from '@web/stats/day'
 import { tripTitle } from '@web/stats/diary'
 import type { Special } from '@web/stats/special'
-import { formatCount, formatDuration, formatKm, formatTripDays } from '@web/ui/format'
-import type { MapHandle } from '../map/BaseMap'
+import { formatCount, formatDuration, formatKm, formatTimes, formatTripDays } from '@web/ui/format'
 import type { Position } from '../map/camera'
-import { DAY_CLOSEST, DayMap } from '../map/DayMap'
+import { DayMap } from '../map/DayMap'
 import { useTraces } from '../traces'
 import { Arrow, Calendar } from '../ui/Calendar'
 import { Starred } from '../ui/DayRow'
 import { NameForm, NoteForm } from '../ui/forms'
 import { MapPage } from '../ui/MapPage'
 import { OnThisDay } from '../ui/OnThisDay'
+import { OpenStop, useOpenStop } from '../ui/OpenStop'
 import { Card, Facts, SmallButton } from '../ui/parts'
 import { Pick } from '../ui/Pick'
 import { Press } from '../ui/Press'
@@ -40,6 +40,8 @@ const percent = (minutes: number) => `${(minutes / DAY_MINUTES) * 100}%` as cons
 /** The whole day at a glance: one row each for sleep, places, meetings and screen time. */
 function Lanes({ story, minute }: { story: DayStory; minute: number }) {
   const theme = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const nameWidth = { width: 62 * Math.min(Math.max(fontScale, 1), 1.3) }
   const busiest = Math.max(...(story.hourly ?? []), 1)
   const bar = (kind: EntryKind) => ({ from, to }: { from: number; to: number }, i: number) => <View key={i} style={[styles.part, { left: percent(from), width: percent(to - from), backgroundColor: colorOf(theme, kind) }]} />
   const lanes = [
@@ -53,7 +55,7 @@ function Lanes({ story, minute }: { story: DayStory; minute: number }) {
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.lanes}>
       {lanes.map(lane => (
         <View key={lane.name} style={styles.lane}>
-          <Text look="note" tone="soft" maxFontSizeMultiplier={1.3} style={styles.laneName}>{lane.name}</Text>
+          <Text look="note" tone="soft" maxFontSizeMultiplier={1.3} numberOfLines={1} style={nameWidth}>{lane.name}</Text>
           <View style={[styles.track, { backgroundColor: theme.wash }]}>
             {lane.parts}
             {minute < DAY_MINUTES && <View style={[styles.now, { left: percent(minute), backgroundColor: theme.ink }]} />}
@@ -61,7 +63,7 @@ function Lanes({ story, minute }: { story: DayStory; minute: number }) {
         </View>
       ))}
       <View style={styles.lane}>
-        <View style={styles.laneName} />
+        <View style={nameWidth} />
         <View style={styles.hours}>{[0, 6, 12, 18].map(h => <Text key={h} look="tiny" tone="soft" maxFontSizeMultiplier={1.2} style={styles.hourName}>{formatClock(h * 60)}</Text>)}</View>
       </View>
     </View>
@@ -136,10 +138,11 @@ function DayNotes({ day }: { day: DayKey }) {
 
 function StoryRow({ entry, isLast, later, onChoose, naming, onName, canName }: { entry: Entry; isLast: boolean; later: boolean; onChoose: () => void; naming: boolean; onName: (open: boolean) => void; canName: boolean }) {
   const theme = useTheme()
+  const { fontScale } = useWindowDimensions()
   const detail = [entry.until !== undefined && `until ${formatClock(entry.until)}`, entry.kind === 'stop' && entry.spot && kindBeside(entry.spot), entry.detail].filter(Boolean).join(' · ')
   return (
     <View style={[styles.story, later && styles.later]}>
-      <Text look="note" tone="soft" maxFontSizeMultiplier={1.4} style={styles.clock}>{formatClock(entry.minute)}</Text>
+      <Text look="note" tone="soft" maxFontSizeMultiplier={1.4} numberOfLines={1} style={[styles.clock, { width: 66 * Math.min(Math.max(fontScale, 1), 1.4) }]}>{formatClock(entry.minute)}</Text>
       <View style={styles.rail}>
         <View style={[styles.storyDot, { backgroundColor: colorOf(theme, entry.kind) }]} />
         {!isLast && <View style={[styles.storyLine, { backgroundColor: theme.line }]} />}
@@ -167,9 +170,9 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
   const story = useMemo(() => tellDay(data, day, spots, spotOf), [data, day, spots, spotOf])
   const replay = useReplay(DAY_MINUTES, PLAY_STEP)
   const { minute } = replay
-  const map = useRef<MapHandle>(null)
   const page = useRef<ScrollViewInstance>(null)
-  const [first, setFirst] = useState<Position>()
+  const open = useOpenStop(story)
+  const [focus, setFocus] = useState<Position>()
   const [choosing, setChoosing] = useState(false)
   // The row whose form is open, and its place. A new name can join the place with one nearby, which moves the rows up, and then
   // the form must not stay open under another place.
@@ -183,7 +186,7 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
     setShown(day)
     replay.moveTo(DAY_MINUTES)
     setNaming(undefined)
-    setFirst(undefined)
+    setFocus(undefined)
   }
 
   const before = daysWithData.findLast(d => d < day)
@@ -207,6 +210,7 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
   const panel = (
     <>
       {!hasMap && <Text look="small" tone="soft">{hasAnything ? 'No places were saved on this day, so there is no map.' : 'Nothing was saved on this day.'}</Text>}
+      <OpenStop open={open} say={formatTimes} canName={!data.isSample} onNaming={() => setNaming(undefined)} />
       {story.entries.length > 0 && <Replay replay={replay} beginning={story.entries[0]!.minute - 30} what="day" say={formatClock} />}
       {hasAnything && <Lanes story={story} minute={minute} />}
       {minute < DAY_MINUTES && <Text look="note" tone="soft">{lastSeen(story, minute, formatClock)}</Text>}
@@ -214,7 +218,7 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
   )
 
   return (
-    <MapPage ref={page} map={hasMap ? covered => <DayMap ref={map} story={story} minute={minute} first={first} covered={covered} still /> : undefined} title={title} panel={panel} onBack={onBack}>
+    <MapPage ref={page} map={hasMap ? covered => <DayMap story={story} minute={minute} focus={focus} open={open.stop?.spot.id} onStop={open.toggle} covered={covered} still /> : undefined} title={title} panel={panel} onBack={onBack}>
       <SampleNotice />
       {isNewest && <OnThisDay key={`memories of ${today}`} model={model} date={today} onDay={openDay} />}
       <DayFacts story={story} />
@@ -232,13 +236,17 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
                 // Once for each place, where it comes up first. The same button under every visit would only repeat itself.
                 canName={e.kind === 'stop' && !data.isSample && entries.find(o => o.kind === 'stop' && o.spot?.id === e.spot?.id) === e}
                 naming={naming?.row === e.id && naming.spot === e.spot?.id}
-                onName={open => setNaming(open && e.spot ? { row: e.id, spot: e.spot.id } : undefined)}
+                onName={is => {
+                  // One form at a time. A second one for the same place would still hold what the first one has changed.
+                  open.setNaming(false)
+                  setNaming(is && e.spot ? { row: e.id, spot: e.spot.id } : undefined)
+                }}
                 onChoose={() => {
+                  // The map goes there, so what is open below it must not be about another place.
+                  if (e.spot?.id !== open.stop?.spot.id) open.close()
                   replay.moveTo(e.minute)
+                  if (e.at) setFocus({ ...e.at })
                   page.current?.scrollTo({ y: 0 })
-                  if (!e.at) return
-                  setFirst(e.at)
-                  map.current?.flyTo(e.at, DAY_CLOSEST + 0.5)
                 }}
               />
             ))}
@@ -260,7 +268,6 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 },
   lanes: { gap: 6 },
   lane: { flexDirection: 'row', alignItems: 'center' },
-  laneName: { width: 62 },
   track: { flex: 1, height: 14, borderRadius: 4, overflow: 'hidden' },
   part: { position: 'absolute', top: 0, bottom: 0, minWidth: 2, borderRadius: 3 },
   hour: { position: 'absolute', bottom: 0, width: `${100 / 24 - 0.4}%` },
@@ -270,7 +277,7 @@ const styles = StyleSheet.create({
   trip: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 8 },
   story: { flexDirection: 'row', gap: 10 },
   later: { opacity: 0.35 },
-  clock: { width: 66, textAlign: 'right', paddingTop: 3, fontVariant: ['tabular-nums'] },
+  clock: { textAlign: 'right', paddingTop: 3, fontVariant: ['tabular-nums'] },
   rail: { width: 14, alignItems: 'center' },
   storyDot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
   storyLine: { flex: 1, width: 2, borderRadius: 1, marginTop: 3, marginBottom: -2 },

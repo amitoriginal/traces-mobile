@@ -1,11 +1,12 @@
 # Up to date with the web app
 
 This app follows the web app, whose repository lies next to this one in the folder `app`. The first line of this table says
-**up to which commit of the web app everything here is up to date.** The check page in the app shows the same commit.
+**up to which commit of the web app everything here is up to date.** The page About Traces in the app shows the same commit.
 
 | Commit | Date | What changed in the web app | What was done here |
 |---|---|---|---|
-| `8e6504a` | 25 December 2026 | Old photos straight from the iPhone, over a cable | Rules taken over |
+| `276b1dd` | 25 December 2026 | A tap on a number on the map opens its place | Rules taken over. Made here too: the place below the map (`src/ui/OpenStop.tsx`), the ring around its number, room for what opens, and a number that is missed by a little (`src/map/touch.ts`) |
+| `8e6504a` | 25 December 2026 | Old photos straight from the iPhone, over a cable | The beginning: rules taken over, and every screen made for the phone |
 
 ## How to go on from there
 
@@ -24,7 +25,8 @@ This app follows the web app, whose repository lies next to this one in the fold
 | Rules, storage, made-up person: `src/data/`, `src/stats/`, `src/model.ts`, `src/ui/format.ts` | Copied into `web/`, letter by letter |
 | The files that the shortcuts write: `docs/files.md`, `test-data/Traces/` | Copied into `web/` |
 | Tests that need nothing but these | Copied into `web/tests/`. A test that names any other file of the web app stays there |
-| Screens, styles, maps, charts | Made again, step by step, as in [plan.md](plan.md). None is there yet |
+| Screens, styles, maps, charts | Made again from the phone’s own parts, in `src/`. The words are the same where both say the same |
+| Shortcuts, loading the folder every week, the Update button, the bending glass, the way back | Not needed here. The phone does it by itself, or saves the data itself. [decisions.md](decisions.md) says what was left out |
 
 **Never change anything in `web/`.** A mistake in a rule is corrected in the web app and then taken over, so both apps count alike.
 A test compares the copies with a checksum, and the script stops when they were changed.

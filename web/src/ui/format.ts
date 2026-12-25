@@ -1,4 +1,4 @@
-import { dayFormat, toDayKey } from '../data/dates'
+import { dayFormat, formatClock, toDayKey } from '../data/dates'
 import type { DayKey } from '../data/types'
 
 /** Texts in one line, such as "Home, Work and Gym". Of a long list only the first ones are named. */
@@ -31,6 +31,15 @@ export function formatDuration(seconds: number) {
 export function formatSpan(minutes: number) {
   const hours = Math.round(minutes / 60)
   return hours < 24 ? formatDuration(minutes * 60) : `${Math.floor(hours / 24)}d\u00a0${hours % 24}h`
+}
+
+/**
+ * From one minute to another, such as "7:02 AM to 8:00 AM", or a single time when both are the same. On a trip `dayOf`
+ * names the days, and a day that both share only once.
+ */
+export function formatTimes(from: number, to: number, dayOf?: (minute: number) => string) {
+  const [first, last] = [from, to].map(minute => (dayOf ? ` on ${dayOf(minute)}` : ''))
+  return from === to ? `${formatClock(from)}${first}` : `${formatClock(from)}${first === last ? '' : first} to ${formatClock(to)}${last}`
 }
 
 export const formatPercent = (share: number) => `${Math.abs(Math.round(share * 100))}%`

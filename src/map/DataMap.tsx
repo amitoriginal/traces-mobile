@@ -1,13 +1,13 @@
 import { Marker } from '@maplibre/maplibre-react-native'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { placeNames, type Box } from '@web/map/names'
 import type { Bubble, MapWindow } from '@web/stats/mapData'
-import { Press } from '../ui/Press'
 import { Text } from '../ui/Text'
-import { TOUCH } from '../ui/theme'
 import { BaseMap, type MapHandle, type Seen } from './BaseMap'
 import { projector, type Covered, type Position } from './camera'
+import { Reachable } from './Reachable'
+import { circleAt } from './touch'
 
 /** From this zoom on, a city no longer fits on the screen, so single places are more useful than whole areas. */
 const CLOSE_ZOOM = 8.5
@@ -68,6 +68,11 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
 
   const most = Math.max(...bubbles.map(b => b.value), 1)
   const sizeOf = (b: Bubble) => Math.max(SMALLEST, LARGEST * Math.sqrt(b.value / most))
+  const press = (point: [number, number]) => {
+    if (!seen) return
+    const project = projector(seen.view, seen.size)
+    onChoose(bubbles[circleAt(bubbles.map(b => ({ ...project(b), radius: sizeOf(b) / 2 })), point) ?? -1])
+  }
   return (
     <BaseMap
       ref={ref}
@@ -75,15 +80,16 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
       closest={closest}
       covered={covered}
       still={still}
-      onPress={() => onChoose(undefined)}
+      onPress={press}
       onSeen={now => {
         setSeen(now)
         onMove?.(windowOf(now))
       }}
+      over={<Reachable seen={seen} spots={bubbles.map(b => ({ id: b.id, lat: b.lat, lon: b.lon, label: `${b.name}: ${b.shown}`, size: sizeOf(b), selected: b.id === chosen, onPress: () => onChoose(b) }))} />}
     >
       {({ streets }) => (
         <Circles
-          {...{ bubbles, color, chosen, covered, seen, widths, nameHeight, sizeOf, onChoose }}
+          {...{ bubbles, color, chosen, covered, seen, widths, nameHeight, sizeOf, press, onChoose }}
           named={bubbles.filter((b, i) => b.ownName || b.id === chosen || (i < MOST_NAMES && b.kind === 'area' && !streets))}
           onWidth={(id, width) => setWidths(now => (now[id] === width ? now : { ...now, [id]: width }))}
         />
@@ -92,7 +98,7 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
   )
 }
 
-function Circles({ bubbles, named, color, chosen, covered, seen, widths, nameHeight, sizeOf, onChoose, onWidth }: {
+function Circles({ bubbles, named, color, chosen, covered, seen, widths, nameHeight, sizeOf, press, onChoose, onWidth }: {
   bubbles: Bubble[]
   named: Bubble[]
   color: string
@@ -102,6 +108,7 @@ function Circles({ bubbles, named, color, chosen, covered, seen, widths, nameHei
   widths: Record<string, number>
   nameHeight: number
   sizeOf: (bubble: Bubble) => number
+  press: (point: [number, number]) => void
   onChoose: (bubble: Bubble) => void
   onWidth: (id: string, width: number) => void
 }) {
@@ -119,28 +126,37 @@ function Circles({ bubbles, named, color, chosen, covered, seen, widths, nameHei
   return (
     <>
       {/* The largest first, so small circles lie on top and can always be tapped. */}
-      {bubbles.map(b => {
+      {bubbles.map((b, i) => {
         const size = sizeOf(b)
         const isChosen = b.id === chosen
         return (
-          <Marker key={b.id} id={`circle ${b.id}`} lngLat={at(b)}>
-            <Press
-              onPress={() => onChoose(b)}
+          <Marker
+            key={b.id}
+            id={`circle ${b.id}`}
+            lngLat={at(b)}
+            // From its corner and not from its middle, because Android would leave it where it was when it grows.
+            anchor="top-left"
+            offset={[-size / 2, -size / 2]}
+            style={{ zIndex: i }}
+            // The iPhone knows which one was tapped. Android takes the first one that it finds there, which can lie below another.
+            onPress={({ nativeEvent: { point } }) => (Platform.OS === 'ios' ? onChoose(b) : press([point[0], point[1]]))}
+          >
+            <View
+              accessible
+              accessibilityRole="button"
               accessibilityLabel={`${b.name}: ${b.shown}`}
               accessibilityState={{ selected: isChosen }}
-              hitSlop={Math.max(0, (TOUCH - size) / 2)}
-              style={{ width: size, height: size }}
-            >
-              <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}d9` }, isChosen && styles.chosen]} />
-            </Press>
+              onAccessibilityTap={() => onChoose(b)}
+              style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}d9` }, isChosen && styles.chosen]}
+            />
           </Marker>
         )
       })}
-      {named.map(b => {
+      {named.map((b, i) => {
         const place = places.get(b.id)
         const width = widths[b.id]
         return (
-          <Marker key={`name ${b.id}`} id={`name ${b.id}`} lngLat={at(b)} anchor="top-left" offset={place ? [Math.round(place.x), Math.round(place.y)] : [0, 0]}>
+          <Marker key={`name ${b.id}`} id={`name ${b.id}`} lngLat={at(b)} anchor="top-left" offset={place ? [Math.round(place.x), Math.round(place.y)] : [0, 0]} style={{ zIndex: bubbles.length + i }}>
             <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: place && width ? 1 : 0 }} onLayout={({ nativeEvent: { layout } }) => onWidth(b.id, Math.round(layout.width))}>
               <Text look="note" bold numberOfLines={1} style={styles.name}>{b.name}</Text>
             </View>

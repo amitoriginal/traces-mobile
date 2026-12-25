@@ -6,7 +6,7 @@ import { parseCalendar, parsePlaces, parseScreenTime } from '../src/data/parse'
 import { makeSample } from '../src/data/sample'
 import type { Dataset } from '../src/data/types'
 import { buildModel } from '../src/model'
-import { placeAt, tellDay } from '../src/stats/day'
+import { placeAt, sameStop, tellDay, type Stop } from '../src/stats/day'
 import { mapBubbles } from '../src/stats/mapData'
 import { findSpots } from '../src/stats/spots'
 import { formatDuration, formatSpan } from '../src/ui/format'
@@ -156,6 +156,20 @@ describe('a day', () => {
     const places = mapBubbles(model, 'screen', true)
     expect(places).toHaveLength(1)
     expect(places[0]).toMatchObject({ lat: 47.39, value: 1800 })
+  })
+})
+
+describe('a stop that someone opened', () => {
+  const at = (id: string, from: number, to = from) => ({ spot: { id }, lat: 0, lon: 0, from, to }) as Stop
+
+  it('is found by its place, also when two were saved in the same minute', () => {
+    const stops = [at('home', 420, 480), at('bakery', 480), at('home', 540)]
+    expect(stops.map(s => sameStop(stops, s)?.spot.id)).toEqual(['home', 'bakery', 'home'])
+  })
+
+  it('is found by its time when a new name joined its place with one nearby', () => {
+    expect(sameStop([at('work', 300), at('home', 420, 540)], at('bakery', 480))?.spot.id).toBe('home')
+    expect(sameStop([at('work', 300), at('home', 420, 460)], at('bakery', 480))).toBeUndefined()
   })
 })
 

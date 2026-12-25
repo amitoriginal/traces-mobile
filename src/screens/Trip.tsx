@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { addDays, DAY_MINUTES, formatClock, formatDay } from '@web/data/dates'
 import { nameTrip } from '@web/data/db'
@@ -6,14 +6,14 @@ import type { DayKey } from '@web/data/types'
 import { lengthOf, type Trip } from '@web/stats/cities'
 import { lastSeen } from '@web/stats/day'
 import { aboutTotal, tellTrip, tripTitle } from '@web/stats/diary'
-import { counted, formatCount, formatKm, formatTripDays } from '@web/ui/format'
-import type { MapHandle } from '../map/BaseMap'
+import { counted, formatCount, formatKm, formatTimes, formatTripDays } from '@web/ui/format'
 import { DayMap } from '../map/DayMap'
 import { useTraces } from '../traces'
 import { Arrow } from '../ui/Calendar'
 import { DayRow } from '../ui/DayRow'
 import { NameForm } from '../ui/forms'
 import { MapPage } from '../ui/MapPage'
+import { OpenStop, useOpenStop } from '../ui/OpenStop'
 import { Card, Facts, Lines, SmallButton } from '../ui/parts'
 import { Replay, useReplay } from '../ui/Replay'
 import { Stepper } from '../ui/Stepper'
@@ -27,7 +27,6 @@ export function TripScreen({ trip, onTrip, onBack, onDay }: { trip: Trip; onTrip
   const { model } = useTraces()
   const story = useMemo(() => tellTrip(model, trip, model.diary()), [model, trip])
   const replay = useReplay(story.length, Math.max(10, Math.round(story.length / TICKS)))
-  const map = useRef<MapHandle>(null)
   const [naming, setNaming] = useState(false)
   // Another trip starts afresh.
   const [shown, setShown] = useState(trip.from)
@@ -41,6 +40,7 @@ export function TripScreen({ trip, onTrip, onBack, onDay }: { trip: Trip; onTrip
   const at = model.trips.findIndex(t => t.from === trip.from)
   const [before, after] = [model.trips[at - 1], model.trips[at + 1]]
   const route = useMemo(() => ({ day: `trip from ${trip.from}`, route: story.route, stops: story.stops }), [trip.from, story])
+  const open = useOpenStop(route)
   const count = lengthOf(trip)
   const where = trip.name ? tripTitle({ from: trip.from, to: trip.to }, model) : undefined
   const facts = [
@@ -53,7 +53,7 @@ export function TripScreen({ trip, onTrip, onBack, onDay }: { trip: Trip; onTrip
 
   return (
     <MapPage
-      map={story.route.length > 0 ? covered => <DayMap ref={map} story={route} minute={replay.minute} covered={covered} still fine /> : undefined}
+      map={story.route.length > 0 ? covered => <DayMap story={route} minute={replay.minute} open={open.stop?.spot.id} onStop={open.toggle} covered={covered} still fine /> : undefined}
       onBack={onBack}
       title={(
         <Stepper
@@ -72,6 +72,7 @@ export function TripScreen({ trip, onTrip, onBack, onDay }: { trip: Trip; onTrip
             {!isSample && !naming && <SmallButton title={trip.name ? 'Rename' : 'Name this trip'} onPress={() => setNaming(true)} />}
           </View>
           {naming && <NameForm current={trip.name ?? ''} placeholder="Paris, March" label="Name of the trip" onSave={name => nameTrip(trip, name)} onDone={() => setNaming(false)} />}
+          <OpenStop open={open} say={(from, to) => formatTimes(from, to, sayDay)} canName={!isSample} />
           <Replay replay={replay} beginning={(story.route[0]?.minute ?? 0) - 30} what="trip" say={sayDay} />
           {replay.minute < story.length && <Text look="note" tone="soft">{lastSeen(story, replay.minute, sayTime)}</Text>}
         </>

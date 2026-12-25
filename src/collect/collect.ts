@@ -79,29 +79,43 @@ async function keepEntries() {
   await backupSaved(savedAt)
 }
 
-let running: Promise<void> | undefined
-/** Takes in what the phone has saved since the last time, and what it can be asked for. One thing that fails stops nothing else. */
-export function takeIn(): Promise<void> {
-  running ??= (async () => {
-    const attempt = async (what: Source | 'files' | 'names', work: () => Promise<unknown>) => {
-      try {
-        await work()
-        if (what !== 'files' && what !== 'names' && sources.get()[what]?.failed) set(what, { ...sources.get()[what]!, failed: false })
-      } catch (error) {
-        console.error(`Taking in ${what} failed`, error)
-        if (what !== 'files' && what !== 'names' && sources.get()[what]) set(what, { ...sources.get()[what]!, failed: true })
-      }
+/** One round of taking in. One thing that fails stops nothing else. */
+async function round() {
+  const attempt = async (what: Source | 'files' | 'names', work: () => Promise<unknown>) => {
+    try {
+      await work()
+      if (what !== 'files' && what !== 'names' && sources.get()[what]?.failed) set(what, { ...sources.get()[what]!, failed: false })
+    } catch (error) {
+      console.error(`Taking in ${what} failed`, error)
+      if (what !== 'files' && what !== 'names' && sources.get()[what]) set(what, { ...sources.get()[what]!, failed: true })
     }
-    await lookUp()
-    const now = sources.get()
-    const can = (source: Source) => now[source]?.on && allows(now[source].access)
-    if (can('places')) await attempt('places', () => collector.savePlaceNow())
-    if (can('screen')) await attempt('screen', () => collector.saveScreenTime!())
-    await attempt('files', () => loadFiles(ownFiles().map(readable)))
-    if (can('steps')) await attempt('steps', takeSteps)
-    if (can('photos')) await attempt('photos', takePhotos)
-    await attempt('names', keepEntries)
-  })().finally(() => { running = undefined })
+  }
+  await lookUp()
+  const now = sources.get()
+  const can = (source: Source) => now[source]?.on && allows(now[source].access)
+  if (can('places')) await attempt('places', () => collector.savePlaceNow())
+  if (can('screen')) await attempt('screen', () => collector.saveScreenTime!())
+  await attempt('files', () => loadFiles(ownFiles().map(readable)))
+  if (can('steps')) await attempt('steps', takeSteps)
+  if (can('photos')) await attempt('photos', takePhotos)
+  await attempt('names', keepEntries)
+}
+
+let running: Promise<void> | undefined
+let next: Promise<void> | undefined
+/**
+ * Takes in what the phone has saved since the last time, and what it can be asked for. While one round goes on, a call waits for one
+ * more after it, because what was just turned on may have come too late for the first one.
+ */
+export function takeIn(): Promise<void> {
+  if (running) {
+    next ??= running.then(() => {
+      next = undefined
+      return takeIn()
+    })
+    return next
+  }
+  running = round().finally(() => { running = undefined })
   return running
 }
 
@@ -110,6 +124,7 @@ export async function turnOn(source: Source) {
   await collector.ask(source)
   await remember(nameOf(source), 'on')
   if (source === 'places') await collector.savePlaces(true)
+  await lookUp()
   await takeIn()
 }
 

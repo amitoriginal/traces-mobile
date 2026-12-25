@@ -15,7 +15,7 @@ export function Card({ title, action, note, children, style }: { title?: string;
     <View style={[styles.card, { backgroundColor: theme.card }, style]}>
       {(title || action) && (
         <View style={styles.cardHead}>
-          {title ? <Text look="head" accessibilityRole="header" style={styles.grow}>{title}</Text> : <View style={styles.grow} />}
+          {title ? <Text look="head" accessibilityRole="header" style={styles.cardTitle}>{title}</Text> : <View style={styles.grow} />}
           {action}
         </View>
       )}
@@ -138,6 +138,8 @@ export const Empty = ({ what }: { what: string }) => <Text look="small" tone="so
 const styles = StyleSheet.create({
   card: { borderRadius: ROUND, borderCurve: 'continuous', padding: INSIDE, gap: 10 },
   cardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, minHeight: 32 },
+  // As wide as its words, so with large text the button next to it goes below and no word is broken.
+  cardTitle: { flexGrow: 1, flexShrink: 1 },
   cardNote: { marginTop: 2 },
   grow: { flex: 1 },
   shrink: { flexShrink: 1 },

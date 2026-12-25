@@ -1,8 +1,8 @@
 import { requireNativeModule, type NativeModule } from 'expo'
 
 export type Source = 'places' | 'steps' | 'photos' | 'screen'
-/** `partly`: places only while the app is open, or only some of the photos. `unavailable`: this phone can't give it. */
-export type Access = 'granted' | 'partly' | 'denied' | 'unasked' | 'unavailable'
+/** `partly`: places only while the app is open, or only some of the photos. `rough`: places are off by kilometers. `unavailable`: this phone can't give it. */
+export type Access = 'granted' | 'partly' | 'rough' | 'denied' | 'unasked' | 'unavailable'
 export interface StepsOfDay { date: string; steps?: number; metres?: number; floors?: number }
 
 declare class TracesCollector extends NativeModule<{ change: () => void }> {

@@ -45,7 +45,7 @@
       ]
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       "expo-sqlite",
       "expo-system-ui",
       "@maplibre/maplibre-react-native",
