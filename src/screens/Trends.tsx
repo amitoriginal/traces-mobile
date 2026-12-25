@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router'
+import { Stack } from 'expo-router'
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { addDays, formatDay } from '@web/data/dates'
@@ -25,6 +25,7 @@ import { Card, Delta, Empty, Lines, LinkRow, NamedBars, Share, Tile, Tiles } fro
 import { SampleNotice } from '../ui/SampleNotice'
 import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
+import { useOpen } from '../ui/useOpen'
 import { Cities } from './Cities'
 
 const PARTS = { overview: 'Overview', cities: 'Cities', movement: 'Movement', screen: 'Screen' }
@@ -206,11 +207,11 @@ function ScreenTime({ model, onDay }: PartProps) {
 /** How things are now, over a period that is chosen once for all parts. */
 export function TrendsScreen() {
   const { model: whole } = useTraces()
-  const router = useRouter()
+  const open = useOpen()
   const [part, setPart] = useRemembered('part')
   const [chosen, setChosen] = useRemembered('trends')
   const model = useMemo(() => (chosen ? inPeriod(whole, rangeOf(chosen)) : whole), [whole, chosen])
-  const onDay = (day: DayKey) => router.push({ pathname: '/day/[day]', params: { day } })
+  const onDay = (day: DayKey) => open({ pathname: '/day/[day]', params: { day } })
   const options = rangeOptions()
   const value = String(model.range)
   return (

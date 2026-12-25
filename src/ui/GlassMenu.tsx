@@ -1,7 +1,7 @@
-import { MenuView } from '@expo/ui/community/menu'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 import { Glass } from './Glass'
 import { Icon } from './Icon'
+import { Menu } from './Menu'
 import { Text } from './Text'
 import { TOUCH, useTheme } from './theme'
 
@@ -11,12 +11,10 @@ export function GlassMenu({ label, value, options, onChange }: { label: string; 
   const shown = options.find(([key]) => key === value)?.[1] ?? ''
   return (
     <Glass style={styles.pill} interactive>
-      <MenuView key={theme.mode} actions={options.map(([key, title]) => ({ id: `pick ${key}`, title, state: key === value ? 'on' as const : 'off' as const }))} onPressAction={({ nativeEvent }) => { if (nativeEvent.event.startsWith('pick ')) onChange(nativeEvent.event.slice(5)) }}>
-        <View style={styles.inside} accessible accessibilityRole="button" accessibilityLabel={`${label}, ${shown}`}>
-          <Text look="small" bold maxFontSizeMultiplier={1.6}>{shown}</Text>
-          <Icon name="down" size={12} color={theme.soft} />
-        </View>
-      </MenuView>
+      <Menu label={label} shown={shown} value={value} groups={[{ options: options.map(([key, name]) => ({ key, name })) }]} onChange={onChange} inside={styles.inside}>
+        <Text look="small" bold maxFontSizeMultiplier={1.6}>{shown}</Text>
+        <Icon name="down" size={12} color={theme.soft} />
+      </Menu>
     </Glass>
   )
 }

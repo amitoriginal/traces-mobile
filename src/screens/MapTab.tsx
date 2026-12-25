@@ -12,7 +12,7 @@ import { counted, formatCount } from '@web/ui/format'
 import type { MapHandle } from '../map/BaseMap'
 import type { Position } from '../map/camera'
 import { AREA_CLOSEST, DataMap } from '../map/DataMap'
-import { StreetsQuestion, TiltButton } from '../map/MapParts'
+import { MapButton, StreetsQuestion, TiltButton } from '../map/MapParts'
 import { inPeriod } from '../period'
 import { rangeOf, rangeOptions } from '../periods'
 import { makeStore, useStore } from '../store'
@@ -21,12 +21,14 @@ import { Choice } from '../ui/Choice'
 import { NameForm } from '../ui/forms'
 import { Glass } from '../ui/Glass'
 import { GlassMenu } from '../ui/GlassMenu'
+import { Icon } from '../ui/Icon'
 import { Page } from '../ui/Page'
 import { Button, Card, Lines, SmallButton } from '../ui/parts'
 import { Press } from '../ui/Press'
 import { Stage } from '../ui/Stage'
 import { Text } from '../ui/Text'
 import { TOUCH, useTheme, type Theme } from '../ui/theme'
+import { useOpen } from '../ui/useOpen'
 import { UnnamedCard } from './NamePlaces'
 
 const MOST_ROWS = 40
@@ -49,29 +51,40 @@ const mapView = makeStore<MapView>({ layer: 'time', range: 'all' })
 function useShown() {
   const { model: whole } = useTraces()
   const view = useStore(mapView)
-  const { layer, range, seen } = view
+  const { layer, seen } = view
+  // A year is only there as long as its days are. After everything was deleted, the map would stay empty.
+  const range = rangeOptions(yearsOf(whole.daysWithData)).some(([key]) => key === String(view.range)) ? view.range : 'all'
   const model = useMemo(() => inPeriod(whole, range), [whole, range])
   const close = seen?.close ?? false
   const all = useMemo(() => mapBubbles(model, layer, close), [model, layer, close])
-  const here = useMemo(() => inSight(all, seen), [all, seen])
+  const here = useMemo(() => {
+    // At the date line, a map goes on at the other end of the world, and the rules only know one end.
+    const found = new Set((seen ? [0, 360, -360] : [0]).flatMap(by => inSight(all, seen && { ...seen, west: seen.west + by, east: seen.east + by })))
+    return all.filter(b => found.has(b))
+  }, [all, seen])
   const bubbles = useMemo(() => here.slice(0, MOST_CIRCLES), [here])
-  return { view, model, close, all, here, bubbles, about: LAYERS[layer] }
+  /** Why there is no circle. There can be places, only not in the part of the world that the map shows. */
+  const nothing = all.length ? 'Nothing here. Move the map or zoom out.' : LAYERS[layer].empty
+  return { view, model, close, here, bubbles, nothing, about: LAYERS[layer] }
 }
 
 /** Every place someone has been, over the whole screen. */
 export function MapScreen() {
-  const { view, model, close, all, here, bubbles, about } = useShown()
+  const { view, model, close, here, bubbles, nothing, about } = useShown()
   const { layer, pick, focus } = view
   const theme = useTheme()
-  const router = useRouter()
+  const open = useOpen()
   const isFocused = useIsFocused()
   const map = useRef<MapHandle>(null)
-  const [naming, setNaming] = useState(false)
+  /** The place whose form is open. It must not open by itself for another one. */
+  const [named, setNamed] = useState<string>()
   const areas = useMemo(() => mapBubbles(model, 'time', false), [model])
   // Looked up apart from the circles, because a chosen area stays open while the map zooms in to single places.
   const chosen = useMemo(() => pick && mapBubbles(model, layer, pick.kind === 'spot').find(b => b.id === pick.id), [model, layer, pick])
   // All of them, whatever the period, because a first and a last visit are only true over all time.
   const visits = useMemo(() => (pick ? [...daysAt(model, pick)].sort() : []), [model, pick])
+  const naming = chosen !== undefined && named === chosen.id
+  const setNaming = (is: boolean) => setNamed(is ? chosen?.id : undefined)
   const kind = chosen?.kind === 'spot' ? model.spots.get(chosen.id)?.kind : undefined
   const shownKind = chosen && kindBeside({ name: chosen.name, kind })
   const change = (to: Partial<MapView>) => mapView.set({ ...mapView.get(), ...to })
@@ -85,7 +98,7 @@ export function MapScreen() {
 
   const hint = here.length > MOST_CIRCLES ? `These are the ${MOST_CIRCLES} places with the most. Zoom in to see the others.`
     : bubbles.length ? (close || layer === 'steps' ? 'Tap a circle for details.' : 'Tap a circle for details, or zoom in to see single places.')
-      : all.length ? 'Nothing here. Move the map or zoom out.' : about.empty
+      : nothing
   return (
     <Stage
       whole
@@ -99,7 +112,11 @@ export function MapScreen() {
         <>
           <View style={styles.row}>
             <GlassMenu label="Period" value={String(model.range)} options={rangeOptions(yearsOf(model.daysWithData))} onChange={key => change({ range: rangeOf(key) })} />
-            <TiltButton />
+            <View style={styles.buttons}>
+              {/* Always there, because without seeing the map there is no way to leave a circle. */}
+              <MapButton label="As a list" onPress={() => open('/map-list')}><Icon name="list" size={20} color={theme.ink} /></MapButton>
+              <TiltButton />
+            </View>
           </View>
           <Glass style={styles.layers}><Choice label="Show on the map" options={LAYER_NAMES} value={layer} onChange={next => change({ layer: next })} /></Glass>
           <StreetsQuestion />
@@ -126,23 +143,19 @@ export function MapScreen() {
           )}
           {visits.length > 1 && <Text look="small" tone="soft">First on {fullDay(visits[0]!)}, last on {fullDay(visits.at(-1)!)}</Text>}
           {visits.length > 1
-            ? <Button wide title={`See all ${formatCount(visits.length)} days here`} onPress={() => router.push({ pathname: '/place/[kind]/[id]', params: { kind: pick!.kind, id: pick!.id } })} />
-            : <Button wide title={`Open ${fullDay(chosen.lastDay)}`} onPress={() => router.push({ pathname: '/day/[day]', params: { day: chosen.lastDay } })} />}
+            ? <Button wide title={`See all ${formatCount(visits.length)} days here`} onPress={() => open({ pathname: '/place/[kind]/[id]', params: { kind: pick!.kind, id: pick!.id } })} />
+            : <Button wide title={`Open ${fullDay(chosen.lastDay)}`} onPress={() => open({ pathname: '/day/[day]', params: { day: chosen.lastDay } })} />}
         </>
-      ) : (
-        <View style={styles.title}>
-          <Text look="small" tone="soft" style={styles.hint}>{hint}</Text>
-          {all.length > 0 && <SmallButton title="As a list" onPress={() => router.push('/map-list')} />}
-        </View>
-      )}
+      ) : <Text look="small" tone="soft" accessibilityLiveRegion="polite">{hint}</Text>}
     />
   )
 }
 
 /** The same as the map shows, in words and numbers, and the places that have no name yet. */
 export function MapList() {
-  const { model, bubbles, about } = useShown()
+  const { model, bubbles, nothing, about } = useShown()
   const router = useRouter()
+  const open = useOpen()
   return (
     <Page>
       <Card title={about.title} note={about.note}>
@@ -161,9 +174,9 @@ export function MapList() {
               </Press>
             ))}
           </Lines>
-        ) : <Text look="small" tone="soft">{about.empty}</Text>}
+        ) : <Text look="small" tone="soft">{nothing}</Text>}
       </Card>
-      <UnnamedCard onNaming={() => router.push('/name-places')} />
+      <UnnamedCard onNaming={() => open('/name-places')} />
     </Page>
   )
 }
@@ -171,9 +184,8 @@ export function MapList() {
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  buttons: { flexDirection: 'row', gap: 10 },
   layers: { borderRadius: TOUCH / 2, padding: 4 },
   title: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  // At least so wide next to the button, or the button goes below. It may not shrink, or the layout would never do that.
-  hint: { flexGrow: 1, flexBasis: 180 },
   listed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, minHeight: TOUCH, paddingVertical: 10 },
 })

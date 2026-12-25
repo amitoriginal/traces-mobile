@@ -1,5 +1,5 @@
-import { Stack, useRouter, type Href } from 'expo-router'
-import { useState } from 'react'
+import { Stack, type Href } from 'expo-router'
+import { useMemo, useState } from 'react'
 import { Linking, Platform, StyleSheet, View } from 'react-native'
 import { addDays, formatDay } from '@web/data/dates'
 import type { DayKey } from '@web/data/types'
@@ -7,6 +7,7 @@ import { counted, formatMoment, listed } from '@web/ui/format'
 import type { LoadResult } from '@web/data/db'
 import type { Source } from '../../modules/traces-collector'
 import { loadFolder, loading, progress, SOURCES, sources, turnOff, turnOn } from '../collect/collect'
+import { quietDays } from '../collect/quiet'
 import { useStore } from '../store'
 import { useTraces } from '../traces'
 import { Icon } from '../ui/Icon'
@@ -17,19 +18,25 @@ import { SampleNotice } from '../ui/SampleNotice'
 import { Text } from '../ui/Text'
 import { Toggle } from '../ui/Toggle'
 import { useTheme } from '../ui/theme'
+import { useOpen } from '../ui/useOpen'
 import { VERSION } from '../version'
 
 const DAYS = 30
 const HEALTH = Platform.OS === 'ios' ? 'Health' : 'Health Connect'
 const PHONE = Platform.OS === 'ios' ? 'iPhone' : 'phone'
 const WORDS: Record<Source, { name: string; what: string }> = {
-  places: { name: 'Places', what: Platform.OS === 'ios' ? 'Where you arrive and when you leave' : 'Where you are, a few times an hour' },
+  places: { name: 'Places', what: Platform.OS === 'ios' ? 'Where you arrive and when you leave' : 'Where you are, about every half hour' },
   steps: { name: 'Steps', what: `Steps, distance and floors from ${HEALTH}` },
   photos: { name: 'Photo places', what: 'When and where you took photos, never the pictures' },
   screen: { name: 'Screen time', what: 'How long you used each app, hour by hour' },
 }
 /** A day from another year shows its year, or it reads as this year. */
 const dayOf = (day: DayKey, today: DayKey) => formatDay(day, day.slice(0, 4) === today.slice(0, 4) ? undefined : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+
+/** What to look at when places stopped although they are on. It is different on each kind of phone, and no app can look itself. */
+const WHY_QUIET = Platform.OS === 'ios'
+  ? 'See in the settings of your iPhone whether Traces may always know your location, and whether Background App Refresh is on.'
+  : 'Your phone may have put Traces to sleep. In its settings, under Battery, let Traces run without limits.'
 
 /** One thing the phone can save by itself: a switch, how it stands, and what is missing for it. */
 function SourceRow({ source }: { source: Source }) {
@@ -48,6 +55,7 @@ function SourceRow({ source }: { source: Source }) {
         : data.points.findLast(p => (p.source === 'photo') === (source === 'photos') && p.day <= today)?.day
   const on = state?.on ?? false
   const access = state?.access
+  const quiet = useMemo(() => (source === 'places' && on && !data.isSample ? quietDays(data.points, today, Platform.OS === 'ios') : undefined), [source, on, data, today])
   // What stands in the way, and the button that leads on from there.
   const missing = access === 'unavailable' ? { text: `This phone has no ${source === 'steps' ? HEALTH : name}.` }
     : !on ? undefined
@@ -56,7 +64,8 @@ function SourceRow({ source }: { source: Source }) {
           : access === 'rough' ? { text: `Your ${PHONE} tells Traces only roughly where it is, and that says nothing about a place. It has to be allowed exactly.`, ...(Platform.OS === 'ios' ? { button: 'Open settings', act: () => Linking.openSettings() } : { button: 'Allow exactly', act: () => turnOn(source) }) }
             : access === 'partly' && source === 'places' ? { text: 'Now only while Traces is open. To save places by itself, it has to be allowed always.', button: 'Allow always', act: () => turnOn(source) }
               : access === 'partly' ? { text: 'Traces sees only the photos you picked.', button: 'Change that', act: () => Linking.openSettings() }
-                : state?.failed ? { text: 'It didn’t work the last time.', button: 'Try again', act: () => turnOn(source) } : undefined
+                : state?.failed ? { text: 'It didn’t work the last time.', button: 'Try again', act: () => turnOn(source) }
+                  : quiet ? { text: `No place was saved ${quiet.from === quiet.to ? `on ${dayOf(quiet.from, today)}` : `from ${dayOf(quiet.from, today)} to ${dayOf(quiet.to, today)}`}, and missed places can’t be saved later. ${WHY_QUIET}`, button: 'Open settings', act: () => Linking.openSettings() } : undefined
   return (
     <View style={styles.source}>
       <Toggle label={name} detail={what} on={on} disabled={!state || busy || access === 'unavailable'} onChange={next => act(() => (next ? turnOn(source) : turnOff(source)))} />
@@ -147,10 +156,10 @@ function Coverage() {
 export function DataScreen() {
   const { model, stored: { files } } = useTraces()
   const theme = useTheme()
-  const router = useRouter()
+  const open = useOpen()
   const { isSample } = model.data
   const problems = files.filter(f => f.problems.length).length
-  const go = (to: Href) => () => router.push(to)
+  const go = (to: Href) => () => open(to)
   return (
     <>
       <Stack.Screen options={{ title: 'Data', headerLargeTitle: true }} />

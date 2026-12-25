@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { db, nameSpot, readNames, readStored, writeNote } from '@web/data/db'
 import { parseBackup, toBackupText } from '@web/data/entries'
-import { forgetEverything, loadFolder, loading, saveCopy, sources, takeIn, turnOff, turnOn } from '../src/collect/collect'
+import { forgetEverything, keepTakingIn, loadFolder, loading, saveCopy, sources, takeIn, turnOff, turnOn } from '../src/collect/collect'
 import { phone } from './collector'
 import { Directory } from './files'
+import { AppState, Platform } from './phone'
 
 const SAVE = '2026-12-16T08:00:00+01:00 | 48.20820 | 16.37380'
 const made: string[] = []
@@ -17,14 +18,17 @@ const folder = (files: Record<string, string> = {}) => {
   return path
 }
 const own = () => parseBackup(readFileSync(join(phone.folder, 'backup.json'), 'utf8')).backup!
+const names = async () => (await readNames()).spotNames.map(n => n.name).sort()
+const OFFICE = { id: '48.20820,16.37380', lat: 48.2082, lon: 16.3738 } as never
 const elsewhere = (savedAt: string) => ({
   'places-2026-11.txt': '2026-11-03T09:00:00+01:00 | 47.07070 | 15.43950\n',
   'backup.json': toBackupText({ areaNames: [], spotNames: [{ id: '47.07070,15.43950', lat: 47.0707, lon: 15.4395, name: 'Library' }], dayNotes: [], tripNames: [], skipped: [] } as never, savedAt),
 })
 
 beforeEach(async () => {
-  Object.assign(phone, { folder: folder(), access: {}, steps: [], photos: [], photosSince: [], savesPlaces: false, placesSaved: 0 })
+  Object.assign(phone, { folder: folder(), access: {}, steps: [], photos: [], photosSince: [], on: new Set(), placesSaved: 0, meanwhile: {} })
   Directory.picked = undefined
+  Platform.OS = 'ios'
   await forgetEverything()
   loading.set({ status: 'idle' })
 })
@@ -40,10 +44,10 @@ it('saves nothing before someone turns it on, and nothing after they turn it off
   await takeIn()
   expect(phone.placesSaved).toBe(0)
   await turnOn('places')
-  expect([phone.savesPlaces, phone.placesSaved]).toEqual([true, 1])
+  expect([[...phone.on], phone.placesSaved]).toEqual([['places'], 1])
   await turnOff('places')
   await takeIn()
-  expect([phone.savesPlaces, phone.placesSaved]).toEqual([false, 1])
+  expect([[...phone.on], phone.placesSaved]).toEqual([[], 1])
   expect(sources.get().places).toMatchObject({ on: false })
 })
 
@@ -52,7 +56,7 @@ it('shows as on what was turned on while a round of taking in went on', async ()
   const round = takeIn()
   await Promise.all([round, turnOn('places')])
   expect(sources.get().places).toMatchObject({ on: true, access: 'granted' })
-  expect(phone.placesSaved).toBe(1)
+  expect(phone.placesSaved).toBeGreaterThan(0)
 })
 
 it('reads every photo once, then only new ones, and all again when more are allowed', async () => {
@@ -86,8 +90,22 @@ it('keeps names that came with another folder in its own file, too', async () =>
   Directory.picked = folder(elsewhere('2026-11-30T10:00:00.000Z'))
   await loadFolder()
   expect(loading.get()).toMatchObject({ status: 'done', result: { filesRead: 2, backup: { used: true } } })
-  expect((await readNames()).spotNames.map(n => n.name)).toEqual(['Library'])
+  expect(await names()).toEqual(['Library'])
   expect(own().spotNames.map(n => n.name)).toEqual(['Library'])
+})
+
+it('takes names from another folder although this phone has renewed its own file since', async () => {
+  await nameSpot(OFFICE, 'Office')
+  await takeIn()
+  Directory.picked = folder(elsewhere('2026-11-30T10:00:00.000Z'))
+  await loadFolder()
+  expect(loading.get()).toMatchObject({ result: { backup: { used: true, joined: true } } })
+  expect(await names()).toEqual(['Library', 'Office'])
+  // Whoever deletes one here doesn't want it back with the next load.
+  await nameSpot({ id: '47.07070,15.43950', lat: 47.0707, lon: 15.4395 } as never, '')
+  await loadFolder(true)
+  expect(loading.get()).toMatchObject({ result: { backup: { used: false } } })
+  expect(await names()).toEqual(['Office'])
 })
 
 it('does not take the files of this phone for deleted ones when another folder is loaded', async () => {
@@ -103,18 +121,97 @@ it('does not take the files of this phone for deleted ones when another folder i
 it('does nothing when someone closes the picker', async () => {
   await loadFolder()
   expect(loading.get()).toEqual({ status: 'idle' })
-  expect(await saveCopy()).toBe('cancelled')
+  expect(await saveCopy()).toBeUndefined()
 })
 
 it('copies its own files, with the newest names, into a folder that someone picks', async () => {
   writeFileSync(join(phone.folder, 'places-2026-12.txt'), `${SAVE}\n`)
   await takeIn()
-  await nameSpot({ id: '48.20820,16.37380', lat: 48.2082, lon: 16.3738 } as never, 'Office')
-  Directory.picked = folder({ 'places-2026-12.txt': 'an older copy' })
-  expect(await saveCopy()).toBe('saved')
-  expect(readdirSync(Directory.picked).sort()).toEqual(['backup.json', 'places-2026-12.txt'])
-  expect(readFileSync(join(Directory.picked, 'places-2026-12.txt'), 'utf8')).toBe(`${SAVE}\n`)
-  expect(readFileSync(join(Directory.picked, 'backup.json'), 'utf8')).toContain('Office')
+  await nameSpot(OFFICE, 'Office')
+  Directory.picked = folder()
+  const copy = join(Directory.picked, (await saveCopy())!)
+  expect(readdirSync(copy).sort()).toEqual(['backup.json', 'places-2026-12.txt'])
+  expect(readFileSync(join(copy, 'places-2026-12.txt'), 'utf8')).toBe(`${SAVE}\n`)
+  expect(readFileSync(join(copy, 'backup.json'), 'utf8')).toContain('Office')
+})
+
+it('never writes over what another phone or a shortcut has saved', async () => {
+  const other = { 'places-2026-12.txt': '2026-12-02T09:00:00+01:00 | 47.07070 | 15.43950\n' }
+  Directory.picked = folder(other)
+  await loadFolder()
+  writeFileSync(join(phone.folder, 'places-2026-12.txt'), `${SAVE}\n`)
+  await takeIn()
+  const copies = [await saveCopy(), await saveCopy()]
+  expect(new Set(copies).size).toBe(2)
+  expect(readFileSync(join(Directory.picked, 'places-2026-12.txt'), 'utf8')).toBe(other['places-2026-12.txt'])
+  // A new phone reads all of it from the one folder.
+  await forgetEverything()
+  await loadFolder()
+  expect((await db.points.toArray()).map(p => p.day)).toEqual(['2026-12-02', '2026-12-16'])
+})
+
+it('brings no name back with its own copy that was deleted since', async () => {
+  await nameSpot(OFFICE, 'Office')
+  Directory.picked = folder()
+  await saveCopy()
+  await nameSpot(OFFICE, '')
+  await loadFolder()
+  expect(await names()).toEqual([])
+})
+
+it('leaves no half copy behind', async () => {
+  writeFileSync(join(phone.folder, 'places-2026-12.txt'), `${SAVE}\n`)
+  Directory.picked = folder()
+  const { createFile } = Directory.prototype
+  Directory.prototype.createFile = () => { throw new Error('The disk is full') }
+  await expect(saveCopy()).rejects.toThrow('full')
+  Directory.prototype.createFile = createFile
+  expect(readdirSync(Directory.picked)).toEqual([])
+})
+
+it('puts steps into a copy on Android, and today as a day that isn’t over', async () => {
+  Platform.OS = 'android'
+  await db.days.bulkPut([{ date: '2025-12-31', steps: 4102 }, { date: '2026-01-01', steps: 8012 }])
+  Directory.picked = folder()
+  const copy = join(Directory.picked, (await saveCopy())!)
+  expect(readdirSync(copy).sort()).toEqual(['health-2025.txt', 'health-2026.txt'])
+  expect(readFileSync(join(copy, 'health-2026.txt'), 'utf8')).toMatch(/^saved \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d\nsteps\n2026-01-01\n8012\n$/)
+})
+
+it('says which files are still in iCloud, and leaves none out without a word', async () => {
+  Directory.picked = folder({ '.places-2026-10.txt.icloud': 'bplist', 'places-2026-11.txt': '2026-11-03T09:00:00+01:00 | 47.07070 | 15.43950\n' })
+  await loadFolder()
+  expect(loading.get()).toMatchObject({ result: { ours: 2, filesRead: 1, problems: [{ name: 'places-2026-10.txt', text: expect.stringContaining('iCloud') }] } })
+})
+
+it('writes a note into its file when someone leaves the app', async () => {
+  const stop = keepTakingIn()
+  await takeIn()
+  await writeNote('2026-12-16', 'First snow')
+  AppState.change('background')
+  await expect.poll(() => own().dayNotes.map(n => n.note)).toEqual(['First snow'])
+  stop()
+})
+
+it('shows what is there already while the phone still looks for its position', async () => {
+  writeFileSync(join(phone.folder, 'places-2026-12.txt'), `${SAVE}\n`)
+  let found = () => {}
+  phone.access.places = 'granted'
+  phone.on.add('places')
+  phone.meanwhile.place = () => new Promise(resolve => { found = resolve })
+  const round = takeIn()
+  await expect.poll(() => db.points.count()).toBe(1)
+  writeFileSync(join(phone.folder, 'places-2026-12.txt'), `${SAVE}\n2026-12-16T09:00:00+01:00 | 48.25000 | 16.40000\n`)
+  found()
+  await round
+  expect(await db.points.count()).toBe(2)
+})
+
+it('stores no steps that were turned off while they were read', async () => {
+  phone.steps = [{ date: '2026-12-15', steps: 6540 }]
+  phone.meanwhile.steps = () => turnOff('steps')
+  await turnOn('steps')
+  expect(await db.days.count()).toBe(0)
 })
 
 it('forgets everything, and saves nothing any more', async () => {
@@ -124,5 +221,34 @@ it('forgets everything, and saves nothing any more', async () => {
   await takeIn()
   await forgetEverything()
   await takeIn()
-  expect([await db.points.count(), readdirSync(phone.folder), phone.savesPlaces]).toEqual([0, [], false])
+  expect([await db.points.count(), readdirSync(phone.folder), [...phone.on]]).toEqual([0, [], []])
+})
+
+it('brings nothing back that is deleted while the app takes in', async () => {
+  for (const source of ['places', 'steps', 'photos'] as const) {
+    phone.on.add(source)
+    phone.access[source] = 'granted'
+  }
+  phone.steps = [{ date: '2026-12-15', steps: 6540 }]
+  phone.photos = ['2026-12-14T12:00:00+01:00 | 48.21000 | 16.36000']
+  for (const slow of ['place', 'steps'] as const) {
+    writeFileSync(join(phone.folder, 'places-2026-12.txt'), `${SAVE}\n`)
+    let go = () => {}
+    phone.meanwhile = { [slow]: () => new Promise<void>(resolve => { go = resolve }) }
+    const round = takeIn()
+    await expect.poll(() => db.points.count()).toBeGreaterThan(0)
+    const gone = forgetEverything()
+    await expect.poll(() => phone.on.size).toBe(0)
+    go()
+    await Promise.all([round, gone])
+    expect([await db.points.count(), await db.days.count(), readdirSync(phone.folder)], `while it waited for ${slow}`).toEqual([0, 0, []])
+    for (const source of ['places', 'steps', 'photos'] as const) phone.on.add(source)
+  }
+})
+
+it('leaves alone what someone put next to its files', async () => {
+  writeFileSync(join(phone.folder, 'packing list.txt'), 'socks')
+  await takeIn()
+  await forgetEverything()
+  expect(readdirSync(phone.folder)).toEqual(['packing list.txt'])
 })

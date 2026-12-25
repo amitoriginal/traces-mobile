@@ -27,6 +27,16 @@ export function stepsFrom(days: DayRecord[], today: DayKey): DayKey | undefined 
   return newest && addDays(newest, -AGAIN)
 }
 
+/**
+ * A moment as the clock of this phone shows it, such as 2026-12-16T21:00:00-05:00. In UTC it would be the next day by then, and today's steps
+ * would count as those of a whole day.
+ */
+export function byClock(moment: Date): string {
+  const offset = -moment.getTimezoneOffset()
+  const two = (n: number) => String(Math.trunc(Math.abs(n))).padStart(2, '0')
+  return `${new Date(moment.getTime() + offset * 60_000).toISOString().slice(0, 19)}${offset < 0 ? '-' : '+'}${two(offset / 60)}:${two(offset % 60)}`
+}
+
 /** A year of steps as a file, the way web/docs/files.md describes it. */
 export function yearText(year: string, days: DayRecord[], savedAt: string): string {
   const inYear = days.filter(d => d.date.startsWith(year))

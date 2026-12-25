@@ -1,7 +1,11 @@
-import { Stack } from 'expo-router'
+import { Stack, type ErrorBoundaryProps } from 'expo-router'
+import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { HAS_GLASS } from '../../ui/Glass'
+import { Page } from '../../ui/Page'
+import { Button, Card } from '../../ui/parts'
+import { Text } from '../../ui/Text'
 import { useTheme } from '../../ui/theme'
 
 export const unstable_settings = {
@@ -23,6 +27,21 @@ const PAGES = {
   '(map)': [onMap('map', 'Map'), page('map-list', 'On the map'), onMap('name-places', 'Name places'), ...FROM_DIARY],
   '(trends)': [page('trends', 'Trends'), DAY],
   '(data)': [page('data', 'Data'), page('files', 'Files'), page('entries', 'Names and notes'), page('settings', 'Settings'), page('about', 'About Traces'), page('shortcuts', 'Shortcuts')],
+}
+
+/** When a screen of a tab can't be drawn, only that tab says so. The others still work, and no data is touched. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => { console.error('A screen could not be drawn', error) }, [error])
+  return (
+    <SafeAreaProvider>
+      <Page>
+        <Card title="This screen could not be shown">
+          <Text>Your data is still on this phone. If trying again doesn’t help, close Traces completely and open it again.</Text>
+          <Button main wide title="Try again" onPress={() => { void retry() }} />
+        </Card>
+      </Page>
+    </SafeAreaProvider>
+  )
 }
 
 /** The pages of one tab, one on top of the other. Each tab keeps its own, and a swipe from the edge leads back. */

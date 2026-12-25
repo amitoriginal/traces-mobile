@@ -1,30 +1,35 @@
 import CoreLocation
 import Foundation
+import UIKit
 
-public struct NoPlaceYet: Error, CustomLocalizedStringResourceConvertible {
-  public var localizedStringResource: LocalizedStringResource { "Traces knows no place yet. Turn on Places in its Data tab first." }
+public struct NoPlace: Error, CustomLocalizedStringResourceConvertible {
+  public var localizedStringResource: LocalizedStringResource { "Traces can’t tell where this iPhone is right now. Places has to be on in its Data tab, and allowed always." }
 }
 
 /// Writes down where the iPhone was. iOS tells when someone arrives at a place and when they leave it, also while the app is
 /// closed, and starts the app in the background for that. Nothing else runs, so it takes hardly any battery.
+/// `Visits` decides what is written.
 public final class Places: NSObject, CLLocationManagerDelegate {
   public static let shared = Places()
 
-  private static let isOnKey = "places are saved"
-  private static let openKey = "the visit that goes on"
-  /// A long stay is written down every so often, because Traces takes no longer gap than 18 hours for a stay.
-  private static let still: TimeInterval = 6 * 60 * 60
-  /// Two reports are about the same visit when their arrival differs by less.
-  private static let same: TimeInterval = 60
+  static let source = "places"
   /// A position that is this far off, in meters, says nothing about a place.
   private static let tooRough: CLLocationAccuracy = 400
+  /// A position of this age, in seconds, is still where the iPhone is.
+  private static let recent: TimeInterval = 10 * 60
+  /// How long the iPhone may look for its position while someone waits for it, and in an automation, which may take no longer.
+  private static let patience: TimeInterval = 20, hurry: TimeInterval = 6
 
   private let manager = CLLocationManager()
-  private let defaults = UserDefaults.standard
-  private var waiting: [CheckedContinuation<CLLocation?, Never>] = []
+  private let openVisit = Switches.folder.appendingPathComponent("visit.json")
+  /// Those who wait for a position, by a number of their own.
+  private var waiting: [Int: CheckedContinuation<CLLocation?, Never>] = [:]
+  private var asked = 0
+  /// Reports that couldn't be written down yet.
+  private var reports: [Visit] = []
   var onChange: (() -> Void)?
 
-  var isOn: Bool { defaults.bool(forKey: Self.isOnKey) }
+  var isOn: Bool { Switches.isOn(Self.source) }
   var status: CLAuthorizationStatus { manager.authorizationStatus }
   /// Someone can tell an app only roughly where they are. Then it is off by kilometers, and no place can be known from it.
   var isExact: Bool { manager.accuracyAuthorization == .fullAccuracy }
@@ -33,22 +38,25 @@ public final class Places: NSObject, CLLocationManagerDelegate {
     super.init()
     manager.delegate = self
     manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+    // Until an iPhone was unlocked once after a restart, no file can be opened, and iOS can start the app before that.
+    for moment in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification] {
+      NotificationCenter.default.addObserver(forName: moment, object: nil, queue: .main) { [weak self] _ in self?.resume() }
+    }
   }
 
   /// Has to run at every start of the app, also when iOS started it in the background, or no visit arrives.
   func resume() {
-    if isOn { manager.startMonitoringVisits() }
+    guard isOn else { return }
+    manager.startMonitoringVisits()
+    writeReports()
   }
 
-  func start() {
-    defaults.set(true, forKey: Self.isOnKey)
-    manager.startMonitoringVisits()
-  }
+  func start() { manager.startMonitoringVisits() }
 
   func stop() {
-    defaults.set(false, forKey: Self.isOnKey)
-    defaults.removeObject(forKey: Self.openKey)
     manager.stopMonitoringVisits()
+    reports = []
+    try? FileManager.default.removeItem(at: openVisit)
   }
 
   /// iOS asks in two steps: first for the time while the app is open, and only then for always.
@@ -58,49 +66,69 @@ public final class Places: NSObject, CLLocationManagerDelegate {
 
   /// Saves the place where the iPhone is now, when someone opens the app.
   func saveNow() async throws {
-    guard isOn, let here = await locate(), here.horizontalAccuracy <= Self.tooRough else { return }
-    try write(here.coordinate, at: here.timestamp)
+    guard isOn, let here = await locate(for: Self.patience), here.horizontalAccuracy <= Self.tooRough else { return }
+    // Someone can have turned this off while the iPhone was still looking.
+    guard isOn else { return }
+    try SavedFiles.add([Line(spot: here.spot, at: here.timestamp, zone: .current)])
   }
 
-  /// A word from an automation, such as "sleep" or "Car connected", with the last known place.
+  /// A word from an automation, such as "sleep" or "Car connected", with the place where the iPhone is. A place that is not certain would
+  /// put someone's night into the wrong city, so then it says that it doesn't know.
   public func saveMoment(_ word: String) async throws {
     let text = word.components(separatedBy: CharacterSet(charactersIn: "|\n\r")).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     guard !text.isEmpty else { return }
-    // What the iPhone knows already is good enough. Looking for a better place could take longer than an automation may.
-    let here = manager.location.flatMap { $0.horizontalAccuracy <= Self.tooRough ? $0.coordinate : nil }
-    guard let place = here ?? lastWritten() else { throw NoPlaceYet() }
-    try write(place, at: Date(), extra: "event \(text)")
+    let now = Date()
+    guard let place = await placeNow() else { throw NoPlace() }
+    try SavedFiles.add([Line(spot: place, at: now, zone: .current)], extra: "event \(text)")
+  }
+
+  private func placeNow() async -> Spot? {
+    let isGood = { (here: CLLocation) in here.horizontalAccuracy <= Self.tooRough && here.timestamp.timeIntervalSinceNow > -Self.recent }
+    let last = await MainActor.run { manager.location }
+    if let last, isGood(last) { return last.spot }
+    if let found = await locate(for: Self.hurry), isGood(found) { return found.spot }
+    // iOS reports when someone leaves. Until then they are where they arrived, unless the iPhone was seen somewhere else since.
+    guard let open = try? readOpenVisit() else { return nil }
+    if let last, last.timestamp > open.since, Self.meters(last.spot, open.spot) > max(Visits.samePlace, last.horizontalAccuracy) { return nil }
+    return open.spot
   }
 
   // MARK: What iOS reports
 
   public func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
     guard isOn, isExact else { return }
-    do { try note(visit) } catch { NSLog("Traces could not write a visit down: \(error)") }
+    reports.append(Visit(
+      spot: Spot(lat: visit.coordinate.latitude, lon: visit.coordinate.longitude), isExact: visit.horizontalAccuracy <= Self.tooRough,
+      arrived: visit.arrivalDate == .distantPast ? nil : visit.arrivalDate, left: visit.departureDate == .distantFuture ? nil : visit.departureDate,
+      reported: Date(), zone: .current))
+    writeReports()
   }
 
-  /// `internal` for the tests, because nobody can make a visit happen on a computer.
-  func note(_ visit: CLVisit) throws {
-    let arrived = visit.arrivalDate == .distantPast ? nil : visit.arrivalDate
-    if visit.departureDate == .distantFuture {
-      // iOS doesn't always know when someone arrived. That they are there now is certain.
-      try write(visit.coordinate, at: arrived ?? Date())
-      defaults.set((arrived ?? Date()).timeIntervalSince1970, forKey: Self.openKey)
-      return
-    }
-    let open = defaults.object(forKey: Self.openKey) as? Double
-    defaults.removeObject(forKey: Self.openKey)
-    let isKnown = open != nil && (arrived == nil || abs(arrived!.timeIntervalSince1970 - open!) < Self.same)
-    if let arrived, !isKnown { try write(visit.coordinate, at: arrived) }
-    // From the arrival to the departure, iOS says that the iPhone was there all the time.
-    if let from = arrived ?? open.map(Date.init(timeIntervalSince1970:)) {
-      var moment = from.addingTimeInterval(Self.still)
-      while moment < visit.departureDate.addingTimeInterval(-Self.still / 2) {
-        try write(visit.coordinate, at: moment)
-        moment += Self.still
+  /// One after the other. What can't be written now stays and is tried again, when the iPhone is unlocked or with the next report.
+  private func writeReports() {
+    while let visit = reports.first {
+      do {
+        let next = try Visits.next(readOpenVisit(), visit, metersBetween: Self.meters)
+        try SavedFiles.add(next.lines)
+        if let open = next.open {
+          try JSONEncoder().encode(open).write(to: openVisit, options: [.atomic, SavedFiles.protection])
+        } else if isKept {
+          try FileManager.default.removeItem(at: openVisit)
+        }
+        reports.removeFirst()
+      } catch {
+        NSLog("Traces could not write a visit down yet: \(error)")
+        return
       }
     }
-    try write(visit.coordinate, at: visit.departureDate)
+  }
+
+  private var isKept: Bool { FileManager.default.fileExists(atPath: openVisit.path) }
+  /// Fails when there is one that can't be read yet, because that is something else than none.
+  private func readOpenVisit() throws -> OpenVisit? {
+    guard isKept else { return nil }
+    let data = try Data(contentsOf: openVisit)
+    return try? JSONDecoder().decode(OpenVisit.self, from: data)
   }
 
   public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { answer(locations.last) }
@@ -109,33 +137,33 @@ public final class Places: NSObject, CLLocationManagerDelegate {
 
   public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { onChange?() }
 
-  // MARK: Finding and writing
+  // MARK: Finding
 
-  private func locate() async -> CLLocation? {
+  private func locate(for seconds: TimeInterval) async -> CLLocation? {
     guard status == .authorizedAlways || status == .authorizedWhenInUse else { return nil }
     return await withCheckedContinuation { continuation in
       DispatchQueue.main.async {
-        self.waiting.append(continuation)
+        self.asked += 1
+        let number = self.asked
+        self.waiting[number] = continuation
         if self.waiting.count == 1 { self.manager.requestLocation() }
+        // In the background, iOS may never answer.
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { self.waiting.removeValue(forKey: number)?.resume(returning: nil) }
       }
     }
   }
 
   private func answer(_ location: CLLocation?) {
-    let asked = waiting
-    waiting = []
-    asked.forEach { $0.resume(returning: location) }
+    let all = waiting.values
+    waiting = [:]
+    all.forEach { $0.resume(returning: location) }
   }
 
-  private func write(_ place: CLLocationCoordinate2D, at moment: Date, extra: String? = nil) throws {
-    let position = String(format: "%.5f | %.5f", locale: Locale(identifier: "en_US_POSIX"), place.latitude, place.longitude)
-    let line = [SavedFiles.text(of: moment), position, extra].compactMap { $0 }.joined(separator: " | ")
-    try SavedFiles.add(line, to: "places-\(SavedFiles.day(of: moment, as: "yyyy-MM")).txt")
-    defaults.set([place.latitude, place.longitude], forKey: "last place")
+  private static func meters(_ a: Spot, _ b: Spot) -> Double {
+    CLLocation(latitude: a.lat, longitude: a.lon).distance(from: CLLocation(latitude: b.lat, longitude: b.lon))
   }
+}
 
-  private func lastWritten() -> CLLocationCoordinate2D? {
-    guard let place = defaults.array(forKey: "last place") as? [Double], place.count == 2 else { return nil }
-    return CLLocationCoordinate2D(latitude: place[0], longitude: place[1])
-  }
+private extension CLLocation {
+  var spot: Spot { Spot(lat: coordinate.latitude, lon: coordinate.longitude) }
 }

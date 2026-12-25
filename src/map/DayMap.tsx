@@ -8,7 +8,7 @@ import { placeAt, type DayStory, type RoutePoint, type Stop } from '@web/stats/d
 import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 import { BaseMap, type MapHandle, type Seen } from './BaseMap'
-import { projector, type Covered, type Position } from './camera'
+import { projector, rolled, unrolled, type Covered, type Position } from './camera'
 import { Reachable } from './Reachable'
 import { boxAt } from './touch'
 
@@ -49,7 +49,11 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
   const { fontScale } = useWindowDimensions()
   const { day, route, stops } = story
   const [seen, setSeen] = useState<Seen>()
+  /** The last view in which the map stood still. */
+  const [settled, setSettled] = useState<Seen>()
   const [widths, setWidths] = useState<Record<string, number>>({})
+  /** As it is drawn, across the Pacific and not once around the world. */
+  const way = useMemo(() => unrolled(route), [route])
   // Places visited twice keep one number, that of the first visit.
   const places = useMemo(() => stops.filter((s, i) => stops.findIndex(other => other.spot.id === s.spot.id) === i), [stops])
 
@@ -129,7 +133,8 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
     }), point)
     if (hit !== undefined) signs[hit]!.onPress()
   }
-  const here = placeAt(route, minute)
+  const now = placeAt(way, minute)
+  const here = now && rolled(now)
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   return (
     <BaseMap
@@ -139,22 +144,23 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
       covered={covered}
       still={still}
       onPress={press}
-      onSeen={(now, byHand) => {
-        setSeen(now)
+      onSeen={(view, byHand, isOver) => {
+        setSeen(view)
+        if (isOver || !settled) setSettled(view)
         if (byHand) moved.current = true
       }}
-      over={<Reachable seen={seen} spots={signs.map(s => ({ id: keyOf(s.i), lat: s.place.lat, lon: s.place.lon, label: s.label, selected: s.isOpen, onPress: s.onPress }))} />}
+      over={<Reachable seen={settled} spots={signs.map(s => ({ id: keyOf(s.i), lat: s.place.lat, lon: s.place.lon, label: s.label, selected: s.isOpen, onPress: s.onPress }))} />}
     >
       {/* Each layer names the one below it. Without that, Android mixes them up when the streets are switched on or off. */}
-      <GeoJSONSource id="route" data={line(route)}>
+      <GeoJSONSource id="route" data={line(way)}>
         <Layer id="route-line" type="line" paint={{ 'line-color': theme.data.axis, 'line-width': fine ? 2 : 3 }} layout={round} />
       </GeoJSONSource>
-      <GeoJSONSource id="walked" data={line(route.filter(p => p.minute <= minute))}>
+      <GeoJSONSource id="walked" data={line(way.filter(p => p.minute <= minute))}>
         {/* A light edge keeps the route readable on top of colored streets. */}
         <Layer id="walked-edge" afterId="route-line" type="line" paint={{ 'line-color': '#ffffff', 'line-width': fine ? 5 : 8 }} layout={round} />
         <Layer id="walked-line" afterId="walked-edge" type="line" paint={{ 'line-color': theme.data.places, 'line-width': fine ? 2.5 : 5 }} layout={round} />
       </GeoJSONSource>
-      <GeoJSONSource id="photos" data={points(route.filter(p => p.photo))}>
+      <GeoJSONSource id="photos" data={points(way.filter(p => p.photo))}>
         <Layer id="photos-dot" afterId="walked-line" type="circle" paint={{ 'circle-color': theme.data.photos, 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 }} />
       </GeoJSONSource>
       {here && <Marker id="now" lngLat={at(here)} style={{ zIndex: 0 }}><View style={[styles.now, { borderColor: theme.data.places }]} /></Marker>}

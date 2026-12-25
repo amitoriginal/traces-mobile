@@ -23,10 +23,13 @@ class TracesCollectorModule : Module() {
   private val context: Context get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
   private lateinit var stepsQuestion: AppContextActivityResultLauncher<String, Unit>
 
-  /** Shows Android's own question and waits until it is answered. Gives false when Android no longer shows it. */
+  /**
+   * Shows Android's own question and waits until it is answered. Gives false when Android no longer shows it. What counts is the first
+   * permission. A rough position can be allowed while the exact one was refused for good.
+   */
   private suspend fun question(vararg permissions: String): Boolean = suspendCancellableCoroutine { answer ->
     val manager = appContext.permissions ?: return@suspendCancellableCoroutine answer.resume(false)
-    manager.askForPermissions({ given -> answer.resume(given.values.any { it.status == PermissionsStatus.GRANTED || it.canAskAgain }) }, *permissions)
+    manager.askForPermissions({ given -> answer.resume(given[permissions[0]]?.let { it.status == PermissionsStatus.GRANTED || it.canAskAgain } ?: false) }, *permissions)
   }
 
   private fun open(intent: Intent) = context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -66,17 +69,22 @@ class TracesCollectorModule : Module() {
       }
     }
 
-    Function("isSavingPlaces") { Places.isOn(context) }
-    AsyncFunction("savePlaces") { on: Boolean -> if (on) Places.start(context) else Places.stop(context) }
+    Function("isOn") { source: String -> Switches.isOn(context, source) }
+    // What runs while the app is closed begins and ends with its switch.
+    AsyncFunction("turn") { source: String, on: Boolean ->
+      Switches.turn(context, source, on)
+      when (source) {
+        "places" -> if (on) Places.start(context) else Places.stop(context)
+        "screen" -> if (on) ScreenTime.start(context) else ScreenTime.stop(context)
+      }
+    }
+
     AsyncFunction("savePlaceNow") Coroutine { -> Places.saveNow(context) }
 
     AsyncFunction("readSteps") Coroutine { from: Double, to: Double -> Steps.read(context, Instant.ofEpochMilli(from.toLong()), Instant.ofEpochMilli(to.toLong())) }
     AsyncFunction("readPhotos") Coroutine { since: Double -> withContext(Dispatchers.IO) { Photos.read(context, since.toLong()) } }
 
-    // Writes the days that are over, now and from now on by itself. The app reads them with the other files.
-    AsyncFunction("saveScreenTime") Coroutine { ->
-      withContext(Dispatchers.IO) { ScreenTime.save(context) }
-      ScreenTime.start(context)
-    }
+    // Writes the days that are over, as the work in the background does. The app reads them with the other files.
+    AsyncFunction("saveScreenTime") Coroutine { -> withContext(Dispatchers.IO) { ScreenTime.save(context) } }
   }
 }

@@ -16,11 +16,11 @@ const WEEKDAYS = weekdayNames('short')
 /** Of more names than this the rest is only counted, so every day stays a short line. */
 const MOST_NAMED = 4
 
-/** What made a day different, behind a star. */
-export function Starred({ title, detail }: { title: string; detail?: string }) {
+/** What made a day different, behind a star. In a row that can be tapped, it is a part of what the row says, and no thing of its own. */
+export function Starred({ title, detail, inRow = false }: { title: string; detail?: string; inRow?: boolean }) {
   const theme = useTheme()
   return (
-    <View style={styles.star} accessible accessibilityLabel={[title, detail].filter(Boolean).join(', ')}>
+    <View style={styles.star} {...(!inRow && { accessible: true, accessibilityLabel: [title, detail].filter(Boolean).join(', ') })}>
       <View style={styles.starIcon}><Icon name="star" size={14} color={theme.ink} /></View>
       <View style={styles.grow}>
         <Text look="small" bold={Boolean(detail)}>{title}</Text>
@@ -51,7 +51,7 @@ export function DayWhat({ line, special, also = [] }: { line: DiaryDay; special?
       )}
       {named ? <Text look="small">{named}</Text> : null}
       {facts ? <Text look="small" tone="soft">{facts}</Text> : null}
-      {special && <Starred title={special.title} />}
+      {special && <Starred title={special.title} inRow />}
       {note ? <Text look="small" numberOfLines={3} style={[styles.quote, { borderLeftColor: theme.line }]}>{note}</Text> : null}
       {!where && !mark && !named && !facts && !note && <Text look="small" tone="soft">No places or steps</Text>}
     </View>

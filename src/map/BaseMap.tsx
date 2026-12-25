@@ -2,13 +2,9 @@ import { Camera, Map, type CameraRef, type ViewStateChangeEvent } from '@maplibr
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { StyleSheet, View as Box, type NativeSyntheticEvent } from 'react-native'
 import { useSetting } from '@web/data/settings'
-import { SIDE, TOUCH } from '../ui/theme'
+import { wantsCalm } from '../ui/motion'
 import { CLOSEST, EDGE, FARTHEST, lookAt, lookAtAll, projector, tiltAt, type Covered, type Position, type Size, type View } from './camera'
-import { NoStreets } from './MapParts'
-import { useDrawing, type Drawing } from './streets'
-
-/** Above the small buttons, which lie right above the panel. */
-const BUTTONS = TOUCH + 18
+import { useDrawing } from './streets'
 
 export interface MapHandle {
   /** Moves the map to show all places. */
@@ -32,13 +28,13 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
   closest: number
   covered: Covered
   still?: boolean
-  /** The map shows something else now. `byHand` says that a finger moved it. */
-  onSeen?: (seen: Seen, byHand: boolean) => void
+  /** The map shows something else now. `byHand` says that a finger moved it, and `isOver` that it stands still again. */
+  onSeen?: (seen: Seen, byHand: boolean, isOver: boolean) => void
   /** The map was tapped, at a point in the map. */
   onPress?: (point: [x: number, y: number]) => void
   /** What lies over the map without being a part of it. */
   over?: ReactNode
-  children?: ReactNode | ((drawing: Drawing) => ReactNode)
+  children?: ReactNode | ((drawing: ReturnType<typeof useDrawing>) => ReactNode)
 }) {
   const drawing = useDrawing()
   const flat = useSetting('flat')
@@ -46,6 +42,8 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
   const camera = useRef<CameraRef>(null)
   const [size, setSize] = useState<Size>()
   const now = useRef<View>(undefined)
+  /** How far the map was tilted when it began to move. */
+  const before = useRef<number>(undefined)
   /** A tilt set by hand stays until the map moves by itself. */
   const byHand = useRef(false)
 
@@ -53,7 +51,7 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
     if (!view) return
     byHand.current = false
     now.current = view
-    if (duration) camera.current?.easeTo({ ...view, duration, easing: 'ease' })
+    if (duration && !wantsCalm()) camera.current?.easeTo({ ...view, duration, easing: 'ease' })
     else camera.current?.jumpTo(view)
   }
   useImperativeHandle(ref, () => ({
@@ -77,12 +75,12 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
 
   const seen = ({ nativeEvent: { center, zoom, bearing, pitch, userInteraction } }: NativeSyntheticEvent<ViewStateChangeEvent>, isOver: boolean) => {
     if (!size) return
-    const before = now.current
     const view: View = { center: [center[0], center[1]], zoom, bearing, pitch }
     now.current = view
-    onSeen?.({ view, size }, userInteraction)
+    onSeen?.({ view, size }, userInteraction, isOver)
     if (!isOver || !userInteraction || !tilted) return
-    if (before && Math.abs(before.zoom - zoom) < 0.01 && Math.abs(before.pitch - pitch) > 1) byHand.current = true
+    // Compared with the last event, it would never have changed, because each one tells of a small step only.
+    if (before.current !== undefined && Math.abs(before.current - pitch) > 1) byHand.current = true
     // Whoever zooms in by hand sees the buildings rise, too.
     if (!byHand.current && Math.abs(pitch - tiltAt(zoom)) > 1) move({ ...view, pitch: tiltAt(zoom) }, 300)
   }
@@ -107,6 +105,7 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
             compass={false}
             scaleBar={false}
             onPress={({ nativeEvent: { point } }) => onPress?.([point[0], point[1]])}
+            onRegionWillChange={() => { before.current = now.current?.pitch }}
             onRegionIsChanging={event => seen(event, false)}
             onRegionDidChange={event => seen(event, true)}
           >
@@ -116,9 +115,6 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
         </Box>
       )}
       {over}
-      {drawing.unavailable && <Box pointerEvents="box-none" style={[styles.notice, { bottom: covered.bottom + BUTTONS }]}><NoStreets onRetry={drawing.retry} /></Box>}
     </Box>
   )
 }
-
-const styles = StyleSheet.create({ notice: { position: 'absolute', left: SIDE, right: SIDE } })

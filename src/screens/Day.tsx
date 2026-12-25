@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
 import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import { DAY_MINUTES, formatClock, formatDay } from '@web/data/dates'
@@ -27,7 +26,8 @@ import { SampleNotice } from '../ui/SampleNotice'
 import { Sheet } from '../ui/Sheet'
 import { Stepper } from '../ui/Stepper'
 import { Text } from '../ui/Text'
-import { useTheme, type Theme } from '../ui/theme'
+import { TOUCH, useTheme, type Theme } from '../ui/theme'
+import { useOpen } from '../ui/useOpen'
 
 const PLAY_STEP = 10
 /** Of more things that made a day different, only the most special ones are named. */
@@ -99,7 +99,7 @@ const Different = ({ specials }: { specials: Special[] }) => specials.length > 0
 function DayNotes({ day }: { day: DayKey }) {
   const { model } = useTraces()
   const theme = useTheme()
-  const router = useRouter()
+  const openPage = useOpen()
   const own = model.notes.get(day)
   const trip = model.tripOf(day)
   const editable = !model.data.isSample
@@ -130,7 +130,7 @@ function DayNotes({ day }: { day: DayKey }) {
             {editable && !naming && <SmallButton title={trip.name ? 'Rename' : 'Name this trip'} onPress={() => setNaming(true)} />}
           </View>
           {naming && <NameForm current={trip.name ?? ''} placeholder="Paris, March" label="Name of the trip" onSave={name => nameTrip(trip, name)} onDone={() => setNaming(false)} />}
-          {trip.from !== trip.to && <View style={styles.start}><SmallButton title="See the whole trip" onPress={() => router.push({ pathname: '/trip/[day]', params: { day } })} /></View>}
+          {trip.from !== trip.to && <View style={styles.start}><SmallButton title="See the whole trip" onPress={() => openPage({ pathname: '/trip/[day]', params: { day } })} /></View>}
         </View>
       )}
     </Card>
@@ -149,7 +149,7 @@ function StoryRow({ entry, isLast, later, onChoose, naming, onName, canName }: {
         {!isLast && <View style={[styles.storyLine, { backgroundColor: theme.line }]} />}
       </View>
       <View style={styles.told}>
-        <Press onPress={onChoose} accessibilityLabel={[formatClock(entry.minute), entry.title, detail].filter(Boolean).join(', ')} accessibilityHint="Shows this moment on the map">
+        <Press onPress={onChoose} accessibilityLabel={[formatClock(entry.minute), entry.title, detail].filter(Boolean).join(', ')} accessibilityHint="Shows this moment on the map" style={styles.what}>
           <Text bold>{entry.title}</Text>
           {detail ? <Text look="small" tone="soft">{detail}</Text> : null}
         </Press>
@@ -166,7 +166,7 @@ function StoryRow({ entry, isLast, later, onChoose, naming, onName, canName }: {
  */
 export function DayScreen({ day, isNewest = false, latest, onDay, onBack }: { day: DayKey; isNewest?: boolean; latest?: DayKey; onDay: (day: DayKey) => void; onBack?: () => void }) {
   const { model, today } = useTraces()
-  const router = useRouter()
+  const openPage = useOpen()
   const { data, spots, spotOf, daysWithData } = model
   const story = useMemo(() => tellDay(data, day, spots, spotOf), [data, day, spots, spotOf])
   const replay = useReplay(DAY_MINUTES, PLAY_STEP)
@@ -196,12 +196,11 @@ export function DayScreen({ day, isNewest = false, latest, onDay, onBack }: { da
   const specials = useMemo(() => model.diary().find(d => d.day === day)?.specials ?? [], [model, day])
   const hasAnything = story.entries.length > 0 || Boolean(story.record) || story.screenSeconds !== undefined || story.allDay.length > 0
   const hasMap = story.route.length > 0
-  const openDay = (to: DayKey) => router.push({ pathname: '/day/[day]', params: { day: to } })
+  const openDay = (to: DayKey) => openPage({ pathname: '/day/[day]', params: { day: to } })
 
   const title = (
     <Stepper
       title={formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-      label={formatDay(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       hint="Opens a calendar"
       onPress={() => setChoosing(true)}
       before={<Arrow to="left" label="Earlier day" isEnd={!before} onPress={() => onDay(before!)} />}
@@ -282,5 +281,7 @@ const styles = StyleSheet.create({
   rail: { width: 14, alignItems: 'center' },
   storyDot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
   storyLine: { flex: 1, width: 2, borderRadius: 1, marginTop: 3, marginBottom: -2 },
-  told: { flex: 1, paddingBottom: 14, gap: 6 },
+  // As high as a finger needs, also when there is only one line. The dot stays next to that line.
+  told: { flex: 1, paddingBottom: 4, gap: 6 },
+  what: { minHeight: TOUCH },
 })

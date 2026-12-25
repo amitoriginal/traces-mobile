@@ -1,9 +1,9 @@
-import { MenuView } from '@expo/ui/community/menu'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { daysOfMonth, formatDay, monthsOf, weekday, weekdayNames } from '@web/data/dates'
 import type { DayKey } from '@web/data/types'
 import { Icon } from './Icon'
+import { Menu } from './Menu'
 import { Press } from './Press'
 import { Text } from './Text'
 import { TOUCH, useTheme } from './theme'
@@ -33,13 +33,9 @@ export function Calendar({ day, today, days, withMap, onPick }: { day: DayKey; t
     <View style={styles.calendar}>
       <View style={styles.head}>
         <Arrow to="left" label="Earlier month" isEnd={!months[at + 1]} onPress={() => setMonth(months[at + 1]!)} />
-        <MenuView
-          style={styles.grow}
-          actions={years.map(([year, of]) => ({ id: year, title: year, subactions: of.map(m => ({ id: m, title: name(m), state: m === month ? 'on' as const : 'off' as const })) }))}
-          onPressAction={({ nativeEvent }) => { if (months.includes(nativeEvent.event)) setMonth(nativeEvent.event) }}
-        >
-          <View style={styles.month} accessible accessibilityRole="button" accessibilityLabel={`Month, ${name(month)}`}><Text look="head">{name(month)}</Text><Icon name="down" size={13} color={theme.soft} /></View>
-        </MenuView>
+        <Menu label="Month" shown={name(month)} value={month} groups={years.map(([year, of]) => ({ title: year, options: of.map(m => ({ key: m, name: name(m) })) }))} onChange={setMonth} style={styles.grow} inside={styles.month}>
+          <Text look="head">{name(month)}</Text><Icon name="down" size={13} color={theme.soft} />
+        </Menu>
         <Arrow to="right" label="Later month" isEnd={!months[at - 1]} onPress={() => setMonth(months[at - 1]!)} />
       </View>
       <View style={styles.grid}>

@@ -26,6 +26,7 @@ const ICONS = {
   more: { ios: 'arrow.up', android: 'arrow_upward' },
   fewer: { ios: 'arrow.down', android: 'arrow_downward' },
   same: { ios: 'equal', android: 'equal' },
+  list: { ios: 'list.bullet', android: 'format_list_bulleted' },
 } satisfies Record<string, { ios: Extract<SymbolViewProps['name'], string>; android: keyof typeof ANDROID_ICONS }>
 export type IconName = keyof typeof ICONS
 

@@ -28,6 +28,9 @@ const STREET = 16
 /** Places with a name show around the one in question, as far as they help to tell where it is. */
 const NEARBY_KM = 30
 
+/** A tap so soon after the last place, in milliseconds, was still meant for that one. */
+const DOUBLE_TAP = 350
+
 const dateOf = (day: DayKey) => formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
 /** What the Map says about places without a name, and the way to name them one after the other. */
@@ -67,10 +70,15 @@ export function NamePlacesScreen({ onBack, onDay }: { onBack: () => void; onDay:
     return [...all.filter(b => b.named && b.id !== spot.id && distanceKm(b.lat, b.lon, lat, lon) <= NEARBY_KM), own]
   }, [all, here, spot])
   const area = useMemo(() => (here ? [here.spot] : []), [here])
+  /** When this place came up. */
+  const [cameAt, setCameAt] = useState(0)
   const move = (to: number) => {
+    setCameAt(Date.now())
     setAside(false)
     setAt(to)
   }
+  /** The next place has the same buttons in the same spots, so a double tap would answer for it, too, and nobody would notice. */
+  const once = (act: () => void) => () => { if (Date.now() - cameAt >= DOUBLE_TAP) act() }
 
   if (!here || !spot) {
     return (
@@ -111,12 +119,17 @@ export function NamePlacesScreen({ onBack, onDay }: { onBack: () => void; onDay:
             {days.length === 1 ? `Once, on ${dateOf(days[0]!)}` : `${counted(days.length, 'day')}, ${formatTripDays({ from: days[0]!, to: days.at(-1)! }, true)}`}
             {photos > 0 && `, with ${counted(photos, 'photo')}`}{trip && `. Trip: ${tripTitle(trip, model)}`}
           </Text>
-          <NameForm key={here.spot.id} current={spot.named ? spot.name : ''} currentKind={spot.kind} withKind focus={false} keep={!isAside} onSave={(name, kind) => nameSpot(here.spot, name, kind)} onDone={() => move(at + 1)} />
+          <NameForm key={here.spot.id} current={spot.named ? spot.name : ''} currentKind={spot.kind} withKind focus={false} keep={!isAside} onSave={(name, kind) => nameSpot(here.spot, name, kind)} onDone={once(() => move(at + 1))} />
           <View style={styles.choices}>
             <Button title={`Open ${days.length === 1 ? 'that' : 'last'} day`} onPress={() => onDay(days.at(-1)!)} />
             {spot.named
-              ? <Button title="Next place" onPress={() => move(at + 1)} />
-              : <Button title="Needs no name" onPress={() => { setAside(true); void skipPlace(here.spot).then(() => move(at + 1)) }} />}
+              ? <Button title="Next place" onPress={once(() => move(at + 1))} />
+              : (
+                <Button title="Needs no name" disabled={isAside} onPress={once(() => {
+                  setAside(true)
+                  void skipPlace(here.spot).then(() => move(at + 1))
+                })} />
+              )}
           </View>
         </>
       )}

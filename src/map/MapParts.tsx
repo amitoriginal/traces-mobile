@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { AppState, Linking, StyleSheet, View } from 'react-native'
 import { setSetting, useSetting } from '@web/data/settings'
 import { Glass } from '../ui/Glass'
 import { Icon } from '../ui/Icon'
@@ -7,6 +7,7 @@ import { Button, SmallButton } from '../ui/parts'
 import { Press } from '../ui/Press'
 import { Text } from '../ui/Text'
 import { TOUCH, useTheme } from '../ui/theme'
+import { askForStreets, useStreets } from './streets'
 
 /** What the map service learns. It stands next to the switch for streets, and where a map offers to turn them on. */
 export const STREETS_NOTE = 'Streets come from OpenFreeMap, a free map service. It receives the areas you look at and your IP address. Your steps, photos, calendar and exact places are never sent.'
@@ -27,12 +28,12 @@ export const MapPill = ({ title, onPress, label = title }: { title: string; onPr
   <Glass style={styles.pill} interactive><Press onPress={onPress} accessibilityLabel={label} round={TOUCH} style={styles.pillInside}><Text look="small" bold>{title}</Text></Press></Glass>
 )
 
-/** Switches between looking down and looking across. Only with streets, because outlines have nothing that could stand up. */
+/** Switches between looking down and looking across. Only while streets are drawn, because outlines have nothing that could stand up. */
 export function TiltButton() {
   const flat = useSetting('flat')
-  const streets = useSetting('streets')
-  if (!streets || flat === undefined) return null
-  return <MapButton label={flat ? 'Switch to 3D' : 'Switch to 2D'} onPress={() => { void setSetting('flat', !flat) }}><Text look="small" bold>{flat ? '3D' : '2D'}</Text></MapButton>
+  const { drawn } = useStreets()
+  if (!drawn || flat === undefined) return null
+  return <MapButton label={flat ? 'Switch to 3D' : 'Switch to 2D'} onPress={() => { void setSetting('flat', !flat) }}><Text look="small" bold maxFontSizeMultiplier={1.4}>{flat ? '3D' : '2D'}</Text></MapButton>
 }
 
 /** Offers streets where they are switched off, and says first what that means. */
@@ -45,7 +46,10 @@ export function StreetsQuestion() {
     <Glass style={styles.question}>
       <Text look="small">{STREETS_NOTE}</Text>
       <View style={styles.answers}>
-        <Button main title="Turn on" onPress={() => { void setSetting('streets', true) }} />
+        <Button main title="Turn on" onPress={() => {
+          setAsking(false)
+          void setSetting('streets', true)
+        }} />
         <Button title="Not now" onPress={() => setAsking(false)} />
       </View>
     </Glass>
@@ -53,29 +57,44 @@ export function StreetsQuestion() {
 }
 
 /** Shows while the map service can't be reached. The person's own places are there all the same. */
-export const NoStreets = ({ onRetry }: { onRetry: () => void }) => (
-  <Glass style={styles.notice}>
-    <Text look="note" style={styles.grow}>No connection to the street map. Your own places still show.</Text>
-    <SmallButton title="Try again" onPress={onRetry} />
-  </Glass>
-)
+export function NoStreets() {
+  // Whoever comes back to the app may have a connection again.
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void askForStreets() })
+    return () => listener.remove()
+  }, [])
+  return (
+    <Glass style={styles.notice}>
+      <Text look="note" style={styles.grow}>No connection to the street map. Your own places still show.</Text>
+      <SmallButton title="Try again" onPress={() => { void askForStreets() }} />
+    </Glass>
+  )
+}
 
 /** Who made the street map. It shows by itself first, and then waits behind a small button. The outlines need no credits. */
 export function Credits() {
   const theme = useTheme()
-  const streets = useSetting('streets')
+  const { drawn } = useStreets()
   const [isOpen, setOpen] = useState(true)
+  // Only the first time it closes by itself. Whoever opens it wants to read it, and has to come to the links.
+  const isFirst = useRef(true)
   useEffect(() => {
-    if (!isOpen) return
-    const timer = setTimeout(setOpen, CREDITS_TIME, false)
+    if (!drawn || !isFirst.current) return
+    const timer = setTimeout(() => {
+      isFirst.current = false
+      setOpen(false)
+    }, CREDITS_TIME)
     return () => clearTimeout(timer)
-  }, [isOpen])
-  if (!streets) return null
+  }, [drawn])
+  if (!drawn) return null
   const link = (title: string, address: string) => <Text look="tiny" accessibilityRole="link" onPress={() => { void Linking.openURL(address) }}>{title}</Text>
   return (
     <View style={[styles.credits, { backgroundColor: theme.data.onMap }]}>
       {isOpen && <>{link('© OpenMapTiles', 'https://www.openmaptiles.org/')}{link('© OpenStreetMap', 'https://www.openstreetmap.org/copyright')}</>}
-      <Press onPress={() => setOpen(open => !open)} accessibilityLabel="Who made this map" hitSlop={12} round={12}><Icon name="info" size={18} color={theme.ink} /></Press>
+      <Press onPress={() => {
+        isFirst.current = false
+        setOpen(open => !open)
+      }} accessibilityLabel="Who made this map" accessibilityState={{ expanded: isOpen }} hitSlop={(TOUCH - 18) / 2} round={12}><Icon name="info" size={18} color={theme.ink} /></Press>
     </View>
   )
 }

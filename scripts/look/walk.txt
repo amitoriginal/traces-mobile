@@ -12,6 +12,7 @@
 #   files            put the made-up files where the phone's own file app shows them
 #
 # A step for one kind of phone begins with ios: or android:
+# The made-up person ends today, so days and trips that are named here are only there for some weeks after December 2026.
 
 == welcome
 fresh
@@ -46,15 +47,17 @@ swipe up
 photo day-end
 open
 wait 3
-tap Thursday, December 24, 2026
+tap , 2026
 wait 2
+see Days with a dot have a map
 photo day-calendar
 tap Tuesday, December 22, 2026
 wait 3
-see Tuesday, December 22, 2026
+see Tue, Dec 22, 2026
 photo day-chosen
 tap Play the day
 wait 2
+see Pause
 photo day-playing
 tap Today
 wait 3
@@ -73,6 +76,7 @@ swipe down
 swipe down
 tap Trips
 wait 1
+gone Month,
 photo trips
 tap The year 2026
 wait 6
@@ -101,6 +105,24 @@ wait 2
 photo diary-search
 see days
 
+== months
+start
+open diary
+wait 2
+tap Month,
+wait 1
+photo months
+tap 2026
+wait 1
+tap September 2026
+wait 2
+see Month, Sep 2026
+photo months-chosen
+swipe up
+swipe up
+swipe up
+photo months-further
+
 == map
 open map
 wait 6
@@ -110,11 +132,14 @@ wait 1
 photo map-steps
 tap Lisbon:
 wait 1
+see See all
 photo map-chosen
-swipe up
-photo map-below
-open map-list
+tap Lisbon:
 wait 1
+gone See all
+tap As a list
+wait 1
+see Where you walk most
 photo map-list
 back
 wait 1
@@ -360,8 +385,14 @@ photo naming-places-next
 fresh
 see Welcome to Traces
 wait 2
-tap Use my own data
-wait 2
+tap Look around
+wait 4
+# A trip that is gone once real days are there. The tab it is open in has to find back to its first page.
+open trip/2026-11-22
+wait 4
+see Day by day
+open data
+wait 1
 android: files
 swipe up
 tap Load Traces folder
@@ -378,6 +409,10 @@ android: tap ALLOW
 wait 6
 photo folder-loaded
 see Read 34 files
+tap Day
+wait 4
+see Play the day
+photo folder-day
 open files
 wait 1
 swipe up
@@ -389,7 +424,27 @@ android: tap USE THIS FOLDER
 android: tap ALLOW
 wait 2
 photo copy-done
-see The copy is in the folder you picked
+see The copy is in the folder you picked, in a new one
+
+== delete
+start
+open check?own=1
+wait 5
+see Stored
+open about
+wait 1
+swipe up
+swipe up
+tap Delete all data
+wait 1
+photo delete-question
+tap Delete everything
+wait 3
+see Traces deleted everything
+photo deleted
+open data
+wait 1
+see These are the days of a made-up person
 
 == offline
 android: offline
@@ -408,6 +463,13 @@ android: tap Try again
 android: wait 8
 android: gone No connection to the street map
 android: photo online-again
+# What was seen before still shows, and the map says why there may be holes in it.
+android: offline
+android: start
+android: wait 9
+android: see No connection to the street map
+android: photo offline-again
+android: online
 android: open settings
 android: wait 1
 android: tap Show streets on maps

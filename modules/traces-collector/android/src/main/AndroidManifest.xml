@@ -3,6 +3,8 @@
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <!-- Android forgets with every restart that it should tell where the phone is. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <!-- Steps, distance and floors from Health Connect. Without the last one, Android gives only the 30 days before the first question. -->
   <uses-permission android:name="android.permission.health.READ_STEPS" />
   <uses-permission android:name="android.permission.health.READ_DISTANCE" />
@@ -23,9 +25,21 @@
       <action android:name="android.intent.action.MAIN" />
       <category android:name="android.intent.category.LAUNCHER" />
     </intent>
+    <!-- And to know which of them is the Home Screen, which nobody uses as an app. -->
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.HOME" />
+    </intent>
   </queries>
 
   <application>
+    <!-- Where Android tells the position while the app is closed, and that the phone was started again. No other app reaches it. -->
+    <receiver android:name=".PlacesReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
     <!-- Health Connect asks for a page that says what happens with the data. It opens the one about privacy. -->
     <activity android:name=".PrivacyActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
       <intent-filter>

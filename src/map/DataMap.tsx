@@ -5,7 +5,7 @@ import { placeNames, type Box } from '@web/map/names'
 import type { Bubble, MapWindow } from '@web/stats/mapData'
 import { Text } from '../ui/Text'
 import { BaseMap, type MapHandle, type Seen } from './BaseMap'
-import { projector, type Covered, type Position } from './camera'
+import { projector, shownBy, type Covered, type Position } from './camera'
 import { Reachable } from './Reachable'
 import { circleAt } from './touch'
 
@@ -20,13 +20,7 @@ const MARGIN = 6
 const MOST_NAMES = 8
 
 const at = (p: Position): [number, number] => [p.lon, p.lat]
-/** The part of the world on screen. Tilted, the map shows more at the top, and that much too much does no harm. */
-const windowOf = ({ view, size }: Seen): MapWindow => {
-  const perPoint = 360 / (512 * 2 ** view.zoom)
-  const [wide, tall] = [(size.width / 2) * perPoint, (size.height / 2) * perPoint * Math.cos((view.center[1] * Math.PI) / 180)]
-  const far = 1 + view.pitch / 40
-  return { close: view.zoom >= CLOSE_ZOOM, west: view.center[0] - wide * far, east: view.center[0] + wide * far, south: view.center[1] - tall, north: view.center[1] + tall * far }
-}
+const windowOf = ({ view, size }: Seen): MapWindow => ({ close: view.zoom >= CLOSE_ZOOM, ...shownBy(view, size) })
 
 /** Circles whose area shows the value, so twice the value looks twice as large. */
 export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLOSEST, covered, still = false, onChoose, onMove }: {
@@ -39,11 +33,15 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
   closest?: number
   covered: Covered
   still?: boolean
+  /** A tap on a circle, or nothing after a second one on the same circle or one beside them. */
   onChoose: (bubble: Bubble | undefined) => void
+  /** The map stands still at another place. */
   onMove?: (window: MapWindow) => void
 }) {
   const { fontScale } = useWindowDimensions()
   const [seen, setSeen] = useState<Seen>()
+  /** The last view in which the map stood still. What only matters then isn't worked out for every picture on the way. */
+  const [settled, setSettled] = useState<Seen>()
   const [widths, setWidths] = useState<Record<string, number>>({})
   const nameHeight = 19 * fontScale
 
@@ -68,10 +66,11 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
 
   const most = Math.max(...bubbles.map(b => b.value), 1)
   const sizeOf = (b: Bubble) => Math.max(SMALLEST, LARGEST * Math.sqrt(b.value / most))
+  const choose = (bubble?: Bubble) => onChoose(bubble && bubble.id === chosen ? undefined : bubble)
   const press = (point: [number, number]) => {
     if (!seen) return
     const project = projector(seen.view, seen.size)
-    onChoose(bubbles[circleAt(bubbles.map(b => ({ ...project(b), radius: sizeOf(b) / 2 })), point) ?? -1])
+    choose(bubbles[circleAt(bubbles.map(b => ({ ...project(b), radius: sizeOf(b) / 2 })), point) ?? -1])
   }
   return (
     <BaseMap
@@ -81,15 +80,18 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
       covered={covered}
       still={still}
       onPress={press}
-      onSeen={now => {
+      onSeen={(now, _, isOver) => {
         setSeen(now)
+        if (!isOver && settled) return
+        setSettled(now)
         onMove?.(windowOf(now))
       }}
-      over={<Reachable seen={seen} spots={bubbles.map(b => ({ id: b.id, lat: b.lat, lon: b.lon, label: `${b.name}: ${b.shown}`, size: sizeOf(b), selected: b.id === chosen, onPress: () => onChoose(b) }))} />}
+      over={<Reachable seen={settled} spots={bubbles.map(b => ({ id: b.id, lat: b.lat, lon: b.lon, label: `${b.name}: ${b.shown}`, size: sizeOf(b), selected: b.id === chosen, onPress: () => choose(b) }))} />}
     >
       {({ streets }) => (
         <Circles
-          {...{ bubbles, color, chosen, covered, seen, widths, nameHeight, sizeOf, press, onChoose }}
+          {...{ bubbles, color, chosen, covered, seen, widths, nameHeight, sizeOf, press }}
+          onChoose={choose}
           named={bubbles.filter((b, i) => b.ownName || b.id === chosen || (i < MOST_NAMES && b.kind === 'area' && !streets))}
           onWidth={(id, width) => setWidths(now => (now[id] === width ? now : { ...now, [id]: width }))}
         />

@@ -32,3 +32,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+  # What the iPhone writes about visits needs no iPhone, only a Mac.
+  visits:
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swiftc ios/Visits.swift tests/main.swift -o /tmp/visits && /tmp/visits
+        working-directory: modules/traces-collector

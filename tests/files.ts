@@ -1,5 +1,5 @@
 // Real files on the computer with the names of expo-file-system, as far as the app needs them.
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 type Part = string | File | Directory
@@ -23,6 +23,13 @@ export class Directory {
   readonly path: string
   constructor(...parts: Part[]) { this.path = pathOf(parts) }
   list() { return readdirSync(this.path, { withFileTypes: true }).map(item => (item.isDirectory() ? new Directory(this, item.name) : new File(this, item.name))) }
+  get name() { return basename(this.path) }
+  createDirectory(name: string) {
+    // It fails when there is one already, as on an iPhone.
+    mkdirSync(join(this.path, name))
+    return new Directory(this, name)
+  }
+  delete() { rmSync(this.path, { recursive: true }) }
   createFile(name: string) {
     const file = new File(this, name)
     file.write('')

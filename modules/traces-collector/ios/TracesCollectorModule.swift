@@ -54,8 +54,12 @@ public final class TracesCollectorModule: Module {
       }
     }
 
-    Function("isSavingPlaces") { Places.shared.isOn }
-    AsyncFunction("savePlaces") { (on: Bool) in on ? Places.shared.start() : Places.shared.stop() }.runOnQueue(.main)
+    Function("isOn") { (source: String) -> Bool in Switches.isOn(source) }
+    // What runs while the app is closed begins and ends with its switch.
+    AsyncFunction("turn") { (source: String, on: Bool) throws -> Void in
+      try Switches.turn(source, on: on)
+      if source == Places.source { on ? Places.shared.start() : Places.shared.stop() }
+    }.runOnQueue(.main)
     AsyncFunction("savePlaceNow") { () async throws in try await Places.shared.saveNow() }
 
     AsyncFunction("readSteps") { (from: Double, to: Double) async throws -> [[String: Any]] in
@@ -72,7 +76,8 @@ public final class TracesCollectorModule: Module {
       var lines: [String] = []
       PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { photo, _, _ in
         guard let moment = photo.creationDate, let place = photo.location?.coordinate else { return }
-        lines.append("\(SavedFiles.text(of: moment)) | \(place.latitude) | \(place.longitude)")
+        // Written out, because a plain number close to zero would come as 5e-05.
+        lines.append(SavedFiles.text(of: moment) + String(format: " | %.6f | %.6f", locale: Locale(identifier: "en_US_POSIX"), place.latitude, place.longitude))
       }
       return lines
     }

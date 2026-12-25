@@ -20,6 +20,10 @@ console.log('Simulator:', phone.name, phone.udid)
 simctl('boot', phone.udid)
 simctl('bootstatus', phone.udid, '-b')
 simctl('install', phone.udid, app)
+// A new simulator is busy for minutes, and Apple's tests don't wait so long for an app. So it opens once before they begin.
+simctl('launch', phone.udid, APP)
+await new Promise(done => { setTimeout(done, 45_000) })
+simctl('terminate', phone.udid, APP)
 
 // The made-up files, where the Files app shows them under On My iPhone, for the part that loads a folder.
 const shown = simctl('get_app_container', phone.udid, 'com.apple.DocumentsApp', 'groups').split('\n').find(line => line.includes('FileProvider.LocalStorage'))?.split('\t')[1]
@@ -44,7 +48,7 @@ const helping = setInterval(() => {
   try { doings[readFileSync(asked, 'utf8').trim()]?.() } catch (error) { console.log(error.message) }
   rmSync(asked, { force: true })
 }, 300)
-const walked = await new Promise(done => {
+const walk = () => new Promise(done => {
   const xcodebuild = spawn('xcodebuild', ['test', '-project', 'build/Look.xcodeproj', '-scheme', 'Look', '-destination', `id=${phone.udid}`, '-derivedDataPath', 'build/look', '-parallel-testing-enabled', 'NO'], {
     env: { ...process.env, TEST_RUNNER_LOOK: OUT, TEST_RUNNER_PARTS: parts.join(' ') },
   })
@@ -53,6 +57,14 @@ const walked = await new Promise(done => {
   xcodebuild.stderr.pipe(said, { end: false })
   xcodebuild.on('close', code => said.end(() => done(code)))
 })
+/** The report ends with a sum. Without one, the walk broke off, as when the simulator didn't open the app in time. */
+const isWhole = () => existsSync(join(OUT, 'walk.log')) && /Everything was there|not as expected/.test(readFileSync(join(OUT, 'walk.log'), 'utf8'))
+let walked = await walk()
+if (!isWhole()) {
+  console.log('The walk broke off, so it begins again')
+  copyFileSync(join(OUT, 'xcodebuild.log'), join(OUT, 'xcodebuild-1.log'))
+  walked = await walk()
+}
 clearInterval(helping)
 console.log(readFileSync(join(OUT, existsSync(join(OUT, 'walk.log')) ? 'walk.log' : 'xcodebuild.log'), 'utf8').slice(-12000))
 

@@ -37,8 +37,12 @@ struct Steps {
       predicate: .quantitySample(type: type, predicate: HKQuery.predicateForSamples(withStart: start, end: to)),
       options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1))
     var found: [(String, Double)] = []
-    try await query.result(for: store).enumerateStatistics(from: start, to: to) { statistics, _ in
-      if let sum = statistics.sumQuantity() { found.append((SavedFiles.day(of: statistics.startDate), sum.doubleValue(for: unit))) }
+    do {
+      try await query.result(for: store).enumerateStatistics(from: start, to: to) { statistics, _ in
+        if let sum = statistics.sumQuantity() { found.append((SavedFiles.day(of: statistics.startDate), sum.doubleValue(for: unit))) }
+      }
+    } catch let error as HKError where error.code == .errorNoData {
+      // Someone who never climbed stairs still walked.
     }
     return found
   }

@@ -13,6 +13,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Reads when and where photos were taken. Of each one only the few lines at its start are opened, and no picture. */
 internal object Photos {
@@ -49,7 +50,9 @@ internal object Photos {
         runCatching {
           context.contentResolver.openInputStream(original)?.use { stream ->
             val exif = ExifInterface(stream)
-            exif.latLong?.let { (lat, lon) -> lines += "${timeOf(exif, found.getLong(1))} | $lat | $lon" }
+            val (lat, lon) = exif.latLong ?: return@use
+            val moment = timeOf(exif, found.getLong(1)) ?: return@use
+            lines += String.format(Locale.ROOT, "%s | %.6f | %.6f", moment, lat, lon)
           }
         }
       }
@@ -57,12 +60,15 @@ internal object Photos {
     return lines
   }
 
-  private fun timeOf(exif: ExifInterface, taken: Long): String {
+  /** Nothing when neither the picture nor Android knows it, as for one that a messenger has stored. */
+  private fun timeOf(exif: ExifInterface, taken: Long): String? {
     val zone = exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL)?.let { runCatching { ZoneOffset.of(it.trim()) }.getOrNull() }
     val clock = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.let { runCatching { LocalDateTime.parse(it.trim(), EXIF_TIME) }.getOrNull() }
     return when {
       clock != null && zone != null -> SavedFiles.textOf(clock.toInstant(zone), zone)
-      else -> SavedFiles.textOf(Instant.ofEpochMilli(taken), ZoneId.systemDefault())
+      taken > 0 -> SavedFiles.textOf(Instant.ofEpochMilli(taken))
+      clock != null -> SavedFiles.textOf(clock.atZone(ZoneId.systemDefault()).toInstant())
+      else -> null
     }
   }
 }

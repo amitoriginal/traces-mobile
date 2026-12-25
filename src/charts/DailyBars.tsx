@@ -40,7 +40,7 @@ export function DailyBars({ buckets, size, kind, format, axisFormat, axisStep, u
   const [width, setWidth] = useState(0)
   const [picked, setPicked] = useState<DayKey>()
   const barColor = theme.data[kind]
-  const lineColor = kind === 'steps' ? theme.data.stepsLine : theme.dark ? '#ffcab5' : '#853200'
+  const lineColor = theme.data[`${kind}Line`]
   // Only then is one bar one day, which can be averaged with its neighbors and opened.
   const isDaily = size === 'day'
   const at = buckets.findIndex(b => b.start === picked)
@@ -91,10 +91,10 @@ export function DailyBars({ buckets, size, kind, format, axisFormat, axisStep, u
       >
         {width > 0 && (
           <Svg width={width} height={HEIGHT + 2} pointerEvents="none">
-            {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => <Line key={i} x1={names} x2={width} y1={y(i * step)} y2={y(i * step)} stroke={i ? (theme.dark ? '#303033' : '#e7e7e7') : theme.data.axis} strokeWidth={1} />)}
+            {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => <Line key={i} x1={names} x2={width} y1={y(i * step)} y2={y(i * step)} stroke={i ? theme.line : theme.data.axis} strokeWidth={1} />)}
             {buckets.map((b, i) => b.value !== null && b.value > 0 && <Rect key={b.start} x={x(i) - bar / 2} width={bar} y={y(b.value)} height={HEIGHT - y(b.value)} rx={Math.min(3, bar / 3)} fill={i === at ? lineColor : barColor} />)}
             {/* Drawn twice: a wider line in the color of the card keeps the average apart from the bars behind it. */}
-            {isDaily && <Path d={line} fill="none" stroke={theme.dark ? '#1c1c1e' : '#ffffff'} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />}
+            {isDaily && <Path d={line} fill="none" stroke={theme.card} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />}
             {isDaily && <Path d={line} fill="none" stroke={lineColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
           </Svg>
         )}

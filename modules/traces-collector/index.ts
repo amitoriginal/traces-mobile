@@ -13,15 +13,17 @@ declare class TracesCollector extends NativeModule<{ change: () => void }> {
   access(source: Source): Promise<Access>
   /** Shows the phone's own question, or its settings where it asks no more. What was answered is in `access` afterwards. */
   ask(source: Source): Promise<void>
-  isSavingPlaces(): boolean
-  savePlaces(on: boolean): Promise<void>
+  /** Whether someone has turned a source on. The switches lie in the native part, because it also runs while the app is closed. */
+  isOn(source: Source): boolean
+  /** What the phone does by itself, also while the app is closed, begins and ends with this. */
+  turn(source: Source, on: boolean): Promise<void>
   /** Saves where the phone is now, if places are saved at all. */
   savePlaceNow(): Promise<void>
   /** Both in milliseconds. */
   readSteps(from: number, to: number): Promise<StepsOfDay[]>
   /** A line for each photo with a place, as in a photos file, of those that came to the phone since a moment, in milliseconds. */
   readPhotos(since: number): Promise<string[]>
-  /** Only on Android. Writes a file for each day that is over, now and from now on by itself. */
+  /** Only on Android. Writes a file for each day that is over and has none yet. */
   saveScreenTime?(): Promise<void>
 }
 

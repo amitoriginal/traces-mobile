@@ -1,6 +1,7 @@
 import { FlashList, type FlashListRef, type ViewToken } from '@shopify/flash-list'
-import { Stack, useRouter } from 'expo-router'
-import { useDeferredValue, useMemo, useRef, useState } from 'react'
+import { Stack } from 'expo-router'
+import { useHeaderHeight } from 'expo-router/react-navigation'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatDay } from '@web/data/dates'
@@ -21,6 +22,7 @@ import { SampleNotice } from '../ui/SampleNotice'
 import { Text } from '../ui/Text'
 import { GAP, INSIDE, ROUND, SIDE, TOUCH, useTheme } from '../ui/theme'
 import { TripRows } from '../ui/TripRows'
+import { useOpen } from '../ui/useOpen'
 
 const PARTS = { days: 'Days', trips: 'Trips' }
 type Part = keyof typeof PARTS
@@ -51,7 +53,7 @@ function itemsOf(days: DiaryDay[]): Item[] {
 }
 
 /** The name of the place whose days are shown, unless it is gone since other files were loaded. */
-function nameOfPlace({ areas, spots }: Model, place: PlaceRef | undefined) {
+export function nameOfPlace({ areas, spots }: Model, place: PlaceRef | undefined) {
   if (!place) return undefined
   if (place.kind === 'area') return areas.find(a => a.id === place.id)?.name
   const spot = spots.get(place.id)
@@ -82,12 +84,15 @@ function Trips({ trips, years, onTrip, onYear }: { trips: Trip[]; years: string[
   ))
 }
 
+/** So long after a month was chosen, in milliseconds, the title may still get lower. */
+const SETTLING = 1000
+
 /** All days as a list to scroll and search, or only those at one place. */
 export function DiaryScreen({ place }: { place?: PlaceRef }) {
   const { model } = useTraces()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const router = useRouter()
+  const open = useOpen()
   const [part, setPart] = useState<Part>('days')
   const [typed, setTyped] = useState('')
   // The field answers every key at once. The list follows a moment later.
@@ -104,15 +109,31 @@ export function DiaryScreen({ place }: { place?: PlaceRef }) {
   const trips = useMemo(() => [...new Set(days.flatMap(d => d.trip ?? []))], [days])
   const showsDays = part === 'days'
 
-  // The menu at the top always says which month is on screen.
+  // The menu at the top always says which month is on screen. On an iPhone, the list runs on below the title and the search field.
   const list = useRef<FlashListRef<Item>>(null)
+  const title = useHeaderHeight()
+  const hidden = Platform.OS === 'ios' ? title : 0
+  const behindTitle = useRef(hidden)
   const [inView, setInView] = useState<string>()
-  const [follow] = useState(() => ({ viewableItems }: { viewableItems: ViewToken<Item>[] }) => setInView(viewableItems[0]?.item.month))
+  const [follow] = useState(() => ({ viewableItems }: { viewableItems: ViewToken<Item>[] }) => {
+    const from = (list.current?.getAbsoluteLastScrollOffset() ?? 0) - (list.current?.getFirstItemOffset() ?? 0) + behindTitle.current
+    const first = viewableItems.find(({ index }) => {
+      const at = index == null ? undefined : list.current?.getLayout(index)
+      return !at || at.y + at.height > from
+    })
+    setInView((first ?? viewableItems[0])?.item.month)
+  })
   const month = months.includes(inView ?? '') ? inView! : months[0]
+  const [chosen, setChosen] = useState({ month: '', at: 0 })
+  // Goes there twice on an iPhone. The large title becomes a small one once the list has moved, and then the month would stand too far down.
+  useEffect(() => {
+    behindTitle.current = hidden
+    if (Date.now() - chosen.at < SETTLING) void list.current?.scrollToIndex({ index: items.findIndex(item => item.key === chosen.month), animated: false, viewOffset: -hidden })
+  }, [hidden, chosen, items])
 
-  const openDay = (day: DayKey) => router.push({ pathname: '/day/[day]', params: { day } })
-  const openTrip = (trip: Trip) => router.push({ pathname: '/trip/[day]', params: { day: trip.from } })
-  const openYear = (year: string) => router.push({ pathname: '/year/[year]', params: { year } })
+  const openDay = (day: DayKey) => open({ pathname: '/day/[day]', params: { day } })
+  const openTrip = (trip: Trip) => open({ pathname: '/trip/[day]', params: { day: trip.from } })
+  const openYear = (year: string) => open({ pathname: '/year/[year]', params: { year } })
   // With a search or a place, only the years that have something of it.
   const years = isPlace || text ? [...new Set(trips.map(t => t.from.slice(0, 4)))] : yearsOf(model.daysWithData)
   const facts = [
@@ -158,7 +179,7 @@ export function DiaryScreen({ place }: { place?: PlaceRef }) {
           shown={nameOfMonth(month, 'short')}
           value={month}
           groups={[...Map.groupBy(months, m => m.slice(0, 4))].map(([year, of]) => ({ title: year, options: of.map(m => ({ key: m, name: nameOfMonth(m) })) }))}
-          onChange={to => { void list.current?.scrollToIndex({ index: items.findIndex(item => item.key === to), animated: false }) }}
+          onChange={to => setChosen({ month: to, at: Date.now() })}
         />
       )}
       <FlashList

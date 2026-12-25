@@ -9,16 +9,16 @@ const fade = (far: unknown, near: unknown) => ['interpolate', ['linear'], ['zoom
 
 type Colors = Record<'water' | 'land' | 'border', string>
 
-const outlines = (world: string, { water, land, border }: Colors): Pick<StyleSpecification, 'sources' | 'layers'> => ({
+const outlines = (world: string, { water, land, border }: Colors): Pick<StyleSpecification, 'sources' | 'layers'> => (world ? {
   sources: { world: { type: 'geojson', data: world } },
   layers: [
     { id: 'world-water', type: 'background', paint: { 'background-color': fade(water, land) } },
     { id: 'world-land', type: 'fill', source: 'world', paint: { 'fill-color': land, 'fill-opacity': fade(1, 0) } },
     { id: 'world-borders', type: 'line', source: 'world', paint: { 'line-color': border, 'line-width': 0.8, 'line-opacity': fade(1, 0) } },
   ],
-})
+} : { sources: {}, layers: [{ id: 'world-water', type: 'background', paint: { 'background-color': land } }] })
 
-/** The countries alone, in the colors of the app. `world` is where their file lies on the phone. */
+/** The countries alone, in the colors of the app. `world` is where their file lies on the phone. Without one, the ground is empty. */
 export const outlineStyle = (world: string, theme: Theme): StyleSpecification => ({ version: 8, ...outlines(world, theme.data) })
 
 export interface Streets { style: StyleSpecification; tiles: { tiles: string[]; maxzoom?: number; minzoom?: number } }

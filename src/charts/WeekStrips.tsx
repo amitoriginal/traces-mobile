@@ -6,7 +6,7 @@ import type { DayKey } from '@web/data/types'
 import { partsWithin, startOf, type Part, type Whereabouts } from '@web/stats/cities'
 import { Press } from '../ui/Press'
 import { Text } from '../ui/Text'
-import { useTheme, type Theme } from '../ui/theme'
+import { TOUCH, useTheme, type Theme } from '../ui/theme'
 
 const WEEK_MINUTES = 7 * DAY_MINUTES
 const DAYS = [0, 1, 2, 3, 4, 5, 6]
@@ -14,13 +14,12 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6]
 const NAMES = 62
 
 export const colorOfPlace = (theme: Theme, where: Whereabouts) => theme.data[where === 'elsewhere' ? 'away' : where]
-const emptyOf = (theme: Theme) => (theme.dark ? '#2c2c2f' : '#ededf0')
 
 /** Time from left to right. A city fills the height, and the way between two is a thin line, so it needs no color to be told apart. */
 export function Strip({ parts, span = DAY_MINUTES, height = 18 }: { parts: Pick<Part, 'from' | 'to' | 'where'>[]; span?: number; height?: number }) {
   const theme = useTheme()
   return (
-    <View style={[styles.strip, { height, backgroundColor: emptyOf(theme) }]}>
+    <View style={[styles.strip, { height, backgroundColor: theme.empty }]}>
       {parts.map(p => {
         const thin = p.where === 'way'
         return <View key={`${p.from}-${p.where}`} style={[styles.part, { left: `${(p.from / span) * 100}%`, width: `${((p.to - p.from) / span) * 100}%`, backgroundColor: colorOfPlace(theme, p.where) }, thin && { top: height * 0.38, bottom: height * 0.38 }]} />
@@ -42,7 +41,6 @@ export function WeekLines({ weeks, parts, chosen, onChoose }: { weeks: DayKey[];
   const [width, setWidth] = useState(0)
   const line = weeks.length > 27 ? 7 : weeks.length > 14 ? 11 : 15
   const month = (week: DayKey) => formatDay(week, { month: 'short' })
-  const ink = theme.dark ? '#efefef' : '#191919'
   return (
     // Hidden from screen readers, because the buttons and the days below say the same one week at a time.
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.lines}>
@@ -59,14 +57,14 @@ export function WeekLines({ weeks, parts, chosen, onChoose }: { weeks: DayKey[];
         {width > 0 && (
           <Svg width={width} height={weeks.length * line} style={styles.drawing} pointerEvents="none">
             {weeks.flatMap((week, i) => [
-              <Rect key={week} x={0} y={i * line + 1} width={width} height={line - 2} rx={2} fill={emptyOf(theme)} />,
+              <Rect key={week} x={0} y={i * line + 1} width={width} height={line - 2} rx={2} fill={theme.empty} />,
               ...partsWithin(parts, startOf(week), startOf(week) + WEEK_MINUTES).map(p => {
                 const [from, long] = [(p.from / WEEK_MINUTES) * width, ((p.to - p.from) / WEEK_MINUTES) * width]
                 const thin = p.where === 'way'
                 return <Rect key={`${week} ${p.from}`} x={from} y={i * line + (thin ? line / 2 - 1.5 : 1)} width={Math.max(1, long - 0.7)} height={thin ? 3 : line - 2} rx={thin ? 1 : 2} fill={colorOfPlace(theme, p.where)} />
               }),
             ])}
-            <Rect x={1} y={weeks.indexOf(chosen) * line} width={width - 2} height={line} rx={4} fill="none" stroke={ink} strokeWidth={2} />
+            <Rect x={1} y={weeks.indexOf(chosen) * line} width={width - 2} height={line} rx={4} fill="none" stroke={theme.ink} strokeWidth={2} />
           </Svg>
         )}
       </Pressable>
@@ -106,6 +104,6 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, textAlign: 'center' },
   month: { position: 'absolute', left: 0, width: NAMES - 6 },
   drawing: { position: 'absolute', left: NAMES, top: 0 },
-  day: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
+  day: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH },
   dayName: { width: NAMES },
 })

@@ -1,90 +1,89 @@
+import { OfflineManager } from '@maplibre/maplibre-react-native'
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
 import { Asset } from 'expo-asset'
 import { File, Paths } from 'expo-file-system'
-import { useEffect, useState } from 'react'
-import { AppState } from 'react-native'
+import { useEffect, useMemo } from 'react'
 import { useSetting } from '@web/data/settings'
+import { makeStore, useStore } from '../store'
 import { useTheme } from '../ui/theme'
 import worldFile from '../../assets/world.geojson'
 import { outlineStyle, STREETS_HOST, streetStyle, type Streets } from './style'
 
 const TIMEOUT = 8000
 
-/** Where the outlines of the countries lie on the phone. The map reads them from there. */
-let world: Promise<string> | undefined
-const worldOnPhone = () => (world ??= Asset.fromModule(worldFile).downloadAsync().then(asset => asset.localUri!))
+/** What all maps are drawn from. They share it, so one that opens later has it at once. */
+const known = makeStore<{
+  /** Where the outlines of the countries lie on the phone, for the map to read them from. Empty when they can't be put there. */
+  world?: string
+  streets?: Streets
+  /** The map service could not be reached the last time. */
+  failed: boolean
+}>({ failed: false })
+
+let unpacking: Promise<void> | undefined
+/** The outlines come with the app. When the phone has no room to unpack them, the next map tries again. */
+const findWorld = () => (unpacking ??= Asset.fromModule(worldFile).downloadAsync().then(asset => asset.localUri!, (error: unknown) => {
+  console.warn('The outlines of the countries could not be unpacked', error)
+  unpacking = undefined
+  return ''
+}).then(world => known.set({ ...known.get(), world })))
 
 const ask = async (path: string) => {
   const response = await fetch(STREETS_HOST + path, { signal: AbortSignal.timeout(TIMEOUT) })
   if (!response.ok) throw new Error(`The street map answered ${response.status}`)
   return response.json()
 }
-/** The last street map that came through. Together with the parts the map library keeps, streets seen before show offline too. */
+/** The last street map that came through. Together with the parts that the map library keeps, streets seen before show offline too. */
 const kept = () => new File(Paths.cache, 'streets.json')
 
-async function loadStreets(): Promise<Streets> {
+async function loadStreets(): Promise<{ streets?: Streets; failed: boolean }> {
   try {
     const [style, tiles] = await Promise.all([ask('styles/liberty'), ask('planet')])
     const streets: Streets = { style, tiles: { tiles: tiles.tiles, minzoom: tiles.minzoom, maxzoom: tiles.maxzoom } }
     // Only a good one takes the place of the last.
     streetStyle(streets, '')
     kept().write(JSON.stringify(streets))
-    return streets
+    return { streets, failed: false }
   } catch (error) {
-    if (kept().exists) return JSON.parse(await kept().text())
-    throw error
+    console.warn('The street map could not be reached', error)
+    const last = known.get().streets ?? (kept().exists ? JSON.parse(await kept().text()) as Streets : undefined)
+    // What someone sees then may have holes, so the map says that there is no connection.
+    return { streets: last, failed: true }
   }
 }
 
-let streets: Promise<Streets> | undefined
-/** Asked once while the app is open, and again after it failed. */
-const streetsOnce = () => (streets ??= loadStreets().catch(error => { streets = undefined; throw error }))
+let asking: Promise<void> | undefined
+/** Asks for the street map, unless it is there already. */
+export function askForStreets(): Promise<void> {
+  const { streets, failed } = known.get()
+  if (streets && !failed) return Promise.resolve()
+  return (asking ??= loadStreets().then(found => known.set({ ...known.get(), ...found })).finally(() => { asking = undefined }))
+}
 
-export interface Drawing {
-  style?: StyleSpecification
-  /** Whether streets are shown, or would be with a connection. */
-  streets: boolean
-  /** They are switched on, but the map service could not be reached. */
-  unavailable: boolean
-  retry: () => void
+/** How the street map is doing, for what stands on a map. */
+export function useStreets() {
+  const wanted = useSetting('streets')
+  const { streets, failed } = useStore(known)
+  return {
+    /** Streets are drawn now, maybe those that the phone still has. */
+    drawn: Boolean(wanted && streets),
+    /** They are switched on, but the map service can't be reached. */
+    unavailable: Boolean(wanted && failed),
+  }
 }
 
 /** What a map is drawn with now. Nothing is asked from the map service before it is known that streets are switched on. */
-export function useDrawing(): Drawing {
+export function useDrawing(): { style?: StyleSpecification; streets: boolean } {
   const theme = useTheme()
   const wanted = useSetting('streets')
-  const [attempt, setAttempt] = useState(0)
-  const [answer, setAnswer] = useState<{ world: string; streets?: StyleSpecification; failed: boolean }>()
-  useEffect(() => {
-    if (wanted === undefined) return
-    let closed = false
-    const draw = async () => {
-      const at = await worldOnPhone()
-      // The countries show at once, and the streets come on top of them.
-      if (!closed) setAnswer(now => ({ world: at, streets: wanted ? now?.streets : undefined, failed: false }))
-      if (!wanted) return
-      try {
-        const style = streetStyle(await streetsOnce(), at)
-        if (!closed) setAnswer({ world: at, streets: style, failed: false })
-      } catch (error) {
-        console.warn('The street map could not be reached, so outlines are shown', error)
-        if (!closed) setAnswer(now => ({ world: at, streets: now?.streets, failed: !now?.streets }))
-      }
-    }
-    void draw()
-    return () => { closed = true }
-  }, [wanted, attempt])
-  // Whoever comes back to the app may have a connection again.
-  const failed = answer?.failed ?? false
-  useEffect(() => {
-    if (!failed) return
-    const listener = AppState.addEventListener('change', state => { if (state === 'active') setAttempt(n => n + 1) })
-    return () => listener.remove()
-  }, [failed])
-  return {
-    style: answer && (answer.streets ?? outlineStyle(answer.world, theme)),
-    streets: Boolean(answer?.streets),
-    unavailable: failed,
-    retry: () => setAttempt(n => n + 1),
-  }
+  const { world, streets } = useStore(known)
+  useEffect(() => { if (!known.get().world) void findWorld() }, [])
+  useEffect(() => { if (wanted) void askForStreets() }, [wanted])
+  const shown = wanted ? streets : undefined
+  // The countries show at once, and the streets come on top of them.
+  const style = useMemo(() => (world === undefined || wanted === undefined ? undefined : shown ? streetStyle(shown, world) : outlineStyle(world, theme)), [world, wanted, shown, theme])
+  return { style, streets: shown !== undefined }
 }
+
+/** The library keeps the parts of the map that were looked at, and those say where someone was interested in. */
+export const forgetStreets = () => OfflineManager.clearAmbientCache()

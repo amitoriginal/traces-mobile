@@ -4,18 +4,19 @@ import { toDayKey } from '@web/data/dates'
 import { backupSaved, db, deleteEverything, loadFiles, readEntries, readStored, type LoadProgress, type LoadResult } from '@web/data/db'
 import { countEntries, parseBackup, toBackupText } from '@web/data/entries'
 import { mergeDays } from '@web/data/merge'
+import { fileKind } from '@web/data/parse'
 import collector, { type Access, type Source } from '../../modules/traces-collector'
 import { makeStore } from '../store'
-import { FIRST_STEPS, recordsOf, stepsFrom, yearText } from './steps'
+import { byClock, FIRST_STEPS, recordsOf, stepsFrom, yearText } from './steps'
 
 /** What this phone can save by itself. Screen time on an iPhone comes from a shortcut, because no app may read it there. */
 export const SOURCES: Source[] = Platform.OS === 'ios' ? ['places', 'steps', 'photos'] : ['places', 'steps', 'photos', 'screen']
 const DAY = 86_400_000
 const PHOTOS_FILE = 'photos-this-phone.txt'
 const BACKUP_FILE = 'backup.json'
+/** What this file remembers next to the web app's own notes. It goes with everything else. */
+const NOTES = { steps: 'steps read', photos: 'photos read', backups: 'backups met' }
 
-const nameOf = (source: Source) => `collects ${source}`
-const isOn = async (source: Source) => (await db.meta.get(nameOf(source)))?.value === 'on'
 /** In one go of its own, so it isn't lost along with something else that is stored at the same time and fails. */
 const remember = (key: string, value: string) => db.transaction('rw', db.meta, () => db.meta.put({ key, value }))
 
@@ -27,44 +28,61 @@ const set = (source: Source, state: SourceState) => sources.set({ ...sources.get
 /** Looks up what the phone allows now. Someone can change that in its settings at any time. */
 export async function lookUp() {
   await Promise.all(SOURCES.map(async source => {
-    const [on, access] = await Promise.all([isOn(source), collector.access(source).catch((): Access => 'unavailable')])
-    set(source, { ...sources.get()[source], on, access })
+    const access = await collector.access(source).catch((): Access => 'unavailable')
+    set(source, { ...sources.get()[source], on: collector.isOn(source), access })
   }))
 }
 
 const allows = (access: Access) => access === 'granted' || access === 'partly'
 
-/** Files as the web app's loader wants them. */
-const readable = (file: File) => ({ name: file.name, size: file.size, text: () => file.text(), ...(file.modificationTime ? { lastModified: file.modificationTime } : {}) })
+let line: Promise<unknown> = Promise.resolve()
+/** Taking in, loading, copying and deleting wait for each other. At the same time, one would bring back what another has just deleted. */
+function inLine<T>(work: () => Promise<T>): Promise<T> {
+  const done = line.then(work)
+  line = done.catch(() => {})
+  return done
+}
+
+/** What iCloud keeps elsewhere lies in its folder under such a name, on older versions of iOS. */
+const IN_ICLOUD = /^\.(.+)\.icloud$/
+/** Files as the web app's loader wants them. One that is still in iCloud can't be opened, and the loader then says so. */
+const readable = (file: File) => {
+  const elsewhere = file.name.match(IN_ICLOUD)?.[1]
+  const text = () => (elsewhere ? Promise.reject(new Error('It is still in iCloud')) : file.text())
+  return { name: elsewhere ?? file.name, size: file.size, text, ...(file.modificationTime ? { lastModified: file.modificationTime } : {}) }
+}
 const ownFolder = () => new Directory(collector.folder)
 const filesIn = (folder: Directory): File[] => folder.list().flatMap(item => (item instanceof Directory ? filesIn(item) : [item]))
-/** On an iPhone, someone can put other things next to them in the Files app. */
-const ownFiles = () => ownFolder().list().filter((item): item is File => item instanceof File && /\.(txt|json|geojson)$/i.test(item.name))
+/** On an iPhone, someone can put other things next to them in the Files app. What Traces doesn't read isn't its own. */
+const ownFiles = () => ownFolder().list().filter((item): item is File => item instanceof File && fileKind(item.name) !== 'unknown')
+const takeFiles = () => loadFiles(ownFiles().map(readable))
 
 async function takeSteps() {
   const now = new Date()
   const today = toDayKey(now)
-  const hasRead = (await db.meta.get('steps read'))?.value !== undefined
+  const hasRead = (await db.meta.get(NOTES.steps))?.value !== undefined
   const from = (hasRead ? stepsFrom(await db.days.toArray(), today) : undefined) ?? FIRST_STEPS
   const days = recordsOf(await collector.readSteps(Date.parse(`${from}T00:00:00`), now.getTime()), today)
-  if (!days.length) return
+  // Years of steps take a while, and someone can turn them off again meanwhile.
+  if (!days.length || !collector.isOn('steps')) return
   await db.transaction('rw', db.days, db.meta, async () => {
     const known = await db.days.bulkGet(days.map(d => d.date))
     await db.days.bulkPut(mergeDays(known.filter(d => d !== undefined), days))
-    await db.meta.bulkPut([{ key: 'savedAt', value: now.toISOString() }, { key: 'steps read', value: now.toISOString() }])
+    await db.meta.bulkPut([{ key: 'savedAt', value: now.toISOString() }, { key: NOTES.steps, value: now.toISOString() }])
   })
 }
 
 async function takePhotos() {
   const now = new Date()
   const access = sources.get().photos?.access
-  const [last = '', allowed] = (await db.meta.get('photos read'))?.value.split(' ') ?? []
+  const [last = '', allowed] = (await db.meta.get(NOTES.photos))?.value.split(' ') ?? []
   // Whoever picks more photos, or allows all of them, brings old ones into sight. Otherwise only new ones are read.
   const isAll = access === 'granted' && allowed === access
   const lines = await collector.readPhotos(isAll ? Date.parse(last) - DAY : 0)
+  if (!collector.isOn('photos')) return
   // They go through the same reader as a file of a shortcut, because it knows when two photos are the same one.
   if (lines.length) await loadFiles([{ name: PHOTOS_FILE, size: lines.length, text: async () => lines.join('\n') }], { again: true })
-  await remember('photos read', `${now.toISOString()} ${access}`)
+  await remember(NOTES.photos, `${now.toISOString()} ${access}`)
 }
 
 /**
@@ -84,26 +102,39 @@ async function keepEntries() {
   await backupSaved(savedAt)
 }
 
-/** One round of taking in. One thing that fails stops nothing else. */
-async function round() {
-  const attempt = async (what: Source | 'files' | 'names', work: () => Promise<unknown>) => {
-    try {
-      await work()
-      if (what !== 'files' && what !== 'names' && sources.get()[what]?.failed) set(what, { ...sources.get()[what]!, failed: false })
-    } catch (error) {
-      console.error(`Taking in ${what} failed`, error)
-      if (what !== 'files' && what !== 'names' && sources.get()[what]) set(what, { ...sources.get()[what]!, failed: true })
-    }
+/** One thing that fails stops nothing else. The Data tab says it of a source. */
+async function attempt(what: Source | 'files' | 'names', work: () => Promise<unknown>) {
+  const tell = (failed: boolean) => {
+    const state = what === 'files' || what === 'names' ? undefined : sources.get()[what]
+    if (state && (state.failed ?? false) !== failed) set(what as Source, { ...state, failed })
   }
+  try {
+    await work()
+    tell(false)
+  } catch (error) {
+    console.error(`Taking in ${what} failed`, error)
+    tell(true)
+  }
+}
+
+async function round() {
   await lookUp()
   const now = sources.get()
   const can = (source: Source) => now[source]?.on && allows(now[source].access)
-  if (can('places')) await attempt('places', () => collector.savePlaceNow())
-  if (can('screen')) await attempt('screen', () => collector.saveScreenTime!())
-  await attempt('files', () => loadFiles(ownFiles().map(readable)))
-  if (can('steps')) await attempt('steps', takeSteps)
-  if (can('photos')) await attempt('photos', takePhotos)
-  await attempt('names', keepEntries)
+  // A phone can look for its position for many seconds. What is there already is on the screen by then.
+  const writing = [
+    ...(can('places') ? [attempt('places', () => collector.savePlaceNow())] : []),
+    ...(can('screen') ? [attempt('screen', () => collector.saveScreenTime!())] : []),
+  ]
+  await inLine(async () => {
+    await attempt('files', takeFiles)
+    if (can('steps')) await attempt('steps', takeSteps)
+    if (can('photos')) await attempt('photos', takePhotos)
+    await attempt('names', keepEntries)
+  })
+  if (!writing.length) return
+  await Promise.all(writing)
+  await inLine(() => attempt('files', takeFiles))
 }
 
 let running: Promise<void> | undefined
@@ -127,23 +158,25 @@ export function takeIn(): Promise<void> {
 /** Asks for permission and begins to save. Where the phone says no, the Data tab tells how to change that. */
 export async function turnOn(source: Source) {
   await collector.ask(source)
-  await remember(nameOf(source), 'on')
-  if (source === 'places') await collector.savePlaces(true)
+  await collector.turn(source, true)
   await lookUp()
   await takeIn()
 }
 
 /** Everything that was saved until now stays. */
 export async function turnOff(source: Source) {
-  await remember(nameOf(source), 'off')
-  if (source === 'places') await collector.savePlaces(false)
+  await collector.turn(source, false)
   await lookUp()
 }
 
 /** Keeps taking in, now and whenever someone comes back to the app. */
 export function keepTakingIn() {
   void takeIn()
-  const listener = AppState.addEventListener('change', state => { if (state === 'active') void takeIn() })
+  const listener = AppState.addEventListener('change', state => {
+    if (state === 'active') void takeIn()
+    // Someone who has just written a note can lose the phone before the app is opened again.
+    if (state === 'background') void inLine(() => attempt('names', keepEntries))
+  })
   const changes = collector.addListener('change', () => { void takeIn() })
   return () => {
     listener.remove()
@@ -155,14 +188,34 @@ export type Loaded = { status: 'idle' | 'reading' | 'failed' } | { status: 'done
 export const loading = makeStore<Loaded>({ status: 'idle' })
 export const progress = makeStore<LoadProgress>({ done: 0, total: 0, storing: false })
 
+const metBackups = async () => (await db.meta.get(NOTES.backups))?.value.split(' ') ?? []
+const meetBackup = async (savedAt: string) => remember(NOTES.backups, [...new Set([...await metBackups(), savedAt])].join(' '))
+
+/**
+ * The rules use a backup only when it is newer than the last one. This phone renews its own with every change, so the names and notes of
+ * another device would nearly always be too old for it. When they come for the first time, the last one is forgotten, and the rules put
+ * both together. Later on they are older ones again, or a name that was deleted here would come back every time.
+ */
+async function makeRoomForNames(files: ReturnType<typeof readable>[]) {
+  const texts = await Promise.all(files.filter(file => fileKind(file.name) === 'backup').map(file => file.text().catch(() => '')))
+  const newest = texts.flatMap(text => parseBackup(text).backup?.savedAt ?? []).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)
+  if (newest && !(await metBackups()).includes(newest)) await db.transaction('rw', db.meta, () => db.meta.delete('backupSavedAt'))
+}
+
 async function load(pick: () => Promise<File[] | undefined>, again = false) {
-  const files = await pick()
+  const files = (await pick())?.map(readable)
   if (!files) return
   progress.set({ done: 0, total: files.length, storing: false })
   loading.set({ status: 'reading' })
   try {
-    loading.set({ status: 'done', result: await loadFiles(files.map(readable), { again, onProgress: progress.set }) })
-    await keepEntries()
+    const result = await inLine(async () => {
+      await makeRoomForNames(files)
+      const result = await loadFiles(files, { again, onProgress: progress.set })
+      if (result.backup?.used) await meetBackup(result.backup.savedAt)
+      await attempt('names', keepEntries)
+      return result
+    })
+    loading.set({ status: 'done', result })
   } catch (error) {
     console.error('Loading failed', error)
     loading.set({ status: 'failed' })
@@ -182,27 +235,51 @@ export const loadSingle = () => load(async () => { const picked = await File.pic
 /**
  * Writes all that this phone has saved by itself into a folder that the person picks, as plain files. Another phone can load them.
  * Steps stay out of it on an iPhone, because Apple allows no health data in iCloud. Health brings them along itself.
+ *
+ * Each copy gets a folder of its own, and its name is the answer. The files of every phone have the same names, one for each month, so in the
+ * same folder a copy would replace what another phone has saved.
  */
-export async function saveCopy(): Promise<'saved' | 'cancelled'> {
-  await keepEntries()
-  const folder = await pickFolder()
-  if (!folder) return 'cancelled'
-  const there = new Map(folder.list().flatMap(item => (item instanceof File ? [[item.name, item] as const] : [])))
-  const put = (name: string, text: string) => (there.get(name) ?? folder.createFile(name, name.endsWith('.json') ? 'application/json' : 'text/plain')).write(text)
-  for (const file of ownFiles()) put(file.name, await file.text())
-  if (Platform.OS === 'android') {
-    const days = await db.days.toArray()
-    for (const year of new Set(days.map(d => d.date.slice(0, 4)))) put(`health-${year}.txt`, yearText(year, days, new Date().toISOString()))
-  }
-  return 'saved'
+export async function saveCopy(): Promise<string | undefined> {
+  const picked = await pickFolder()
+  if (!picked) return undefined
+  return inLine(async () => {
+    await keepEntries()
+    const taken = new Set(picked.list().map(item => item.name))
+    const name = `Traces ${toDayKey(new Date())}`
+    let free = name
+    for (let n = 2; taken.has(free); n++) free = `${name} (${n})`
+    const folder = picked.createDirectory(free)
+    const put = (name: string, text: string) => folder.createFile(name, name.endsWith('.json') ? 'application/json' : 'text/plain').write(text)
+    try {
+      for (const file of ownFiles()) {
+        const text = await file.text()
+        put(file.name, text)
+        // It is known here, so loading it later doesn't bring back a name that was deleted since.
+        const kept = file.name === BACKUP_FILE && parseBackup(text).backup?.savedAt
+        if (kept) await meetBackup(kept)
+      }
+      if (Platform.OS === 'android') {
+        const days = await db.days.toArray()
+        for (const year of new Set(days.map(d => d.date.slice(0, 4)))) put(`health-${year}.txt`, yearText(year, days, byClock(new Date())))
+      }
+    } catch (error) {
+      // Half a copy would look like a whole one.
+      try { folder.delete() } catch { /* Then the disk or the folder is gone, and that is what the page says. */ }
+      throw error
+    }
+    return free
+  })
 }
 
-/** Everything goes: what is stored, the files that the phone wrote, and the saving itself. */
+/** Everything goes: the files that the phone wrote, what is stored, and the saving itself. */
 export async function forgetEverything() {
-  for (const source of SOURCES) await turnOff(source)
-  await deleteEverything()
-  await db.meta.bulkDelete(['steps read', 'photos read'])
-  for (const file of ownFiles()) file.delete()
+  // The switches come first, so whatever goes on at this moment writes nothing any more.
+  for (const source of SOURCES) await collector.turn(source, false)
+  await inLine(async () => {
+    // Then the files, because the storage would be filled from them again.
+    for (const file of ownFiles()) file.delete()
+    await db.transaction('rw', db.meta, () => db.meta.bulkDelete(Object.values(NOTES)))
+    await deleteEverything()
+  })
   await lookUp()
 }
-

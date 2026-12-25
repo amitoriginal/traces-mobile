@@ -6,6 +6,7 @@ import { setSetting, useSetting } from '@web/data/settings'
 import { counted, formatMoment } from '@web/ui/format'
 import { forgetEverything, loadFolder, loading, loadSingle, saveCopy } from '../collect/collect'
 import { STREETS_NOTE } from '../map/MapParts'
+import { forgetStreets } from '../map/streets'
 import { useStore } from '../store'
 import { useTraces } from '../traces'
 import { Icon } from '../ui/Icon'
@@ -32,7 +33,7 @@ export function FilesPage() {
   const withProblems = files.filter(f => f.problems.length)
   const copy = () => {
     void saveCopy().then(
-      done => { if (done === 'saved') setSaid('The copy is in the folder you picked. Another phone with Traces can load it from there.') },
+      name => { if (name) setSaid(`The copy is in the folder you picked, in a new one named ${name}. Another phone with Traces can load it from there.`) },
       (error: unknown) => {
         console.error('The copy could not be saved', error)
         setSaid('The copy could not be saved there. Try another folder.')
@@ -55,7 +56,7 @@ export function FilesPage() {
       </Card>
       {!model.data.isSample && (
         <Card title="Save a copy" note={Platform.OS === 'ios' ? 'Steps stay out of it, because Apple doesn’t allow health data in iCloud. A new iPhone gets them from Health.' : undefined}>
-          <Text look="small" tone="soft">Puts everything this {PHONE} has saved by itself into a folder you pick, with your names and notes. The files are plain text.</Text>
+          <Text look="small" tone="soft">Puts everything this {PHONE} has saved by itself into a folder you pick, with your names and notes. The files are plain text. What you loaded from a folder is not in it, so keep that folder.</Text>
           <Button wide title="Save a copy" onPress={copy} />
           {said && <Text look="small" accessibilityLiveRegion="polite">{said}</Text>}
         </Card>
@@ -107,10 +108,11 @@ export function SettingsPage() {
 export function AboutPage() {
   const { model, stored: { files } } = useTraces()
   const theme = useTheme()
+  const isReading = useStore(loading).status === 'reading'
   const [state, setState] = useState<'idle' | 'deleting' | 'deleted' | 'failed'>('idle')
   const remove = () => {
     setState('deleting')
-    void forgetEverything().then(() => setState('deleted'), (error: unknown) => {
+    void Promise.all([forgetEverything(), forgetStreets()]).then(() => setState('deleted'), (error: unknown) => {
       console.error('Deleting failed', error)
       setState('failed')
     })
@@ -134,16 +136,17 @@ export function AboutPage() {
         <View style={styles.title}><Icon name="shield" size={26} color={theme.data.places} /><Text look="head" accessibilityRole="header">Private by design</Text></View>
         <Text>Traces shows your days only to you.</Text>
         <Promises />
-        {Platform.OS === 'ios' && <Text look="note" tone="soft">The files are part of your iPhone’s backup, and your steps are not. With Advanced Data Protection on, not even Apple can open that backup in iCloud.</Text>}
+        {Platform.OS === 'ios' && <Text look="note" tone="soft">What your iPhone saved by itself is part of its backup. Your steps are not, and neither is what you loaded from a folder. With Advanced Data Protection on, not even Apple can open that backup in iCloud.</Text>}
       </Card>
       {(own || state === 'deleted') && (
         <Card title="Delete your data">
           <Text look="small" tone="soft" accessibilityLiveRegion="polite">
-            {state === 'deleted' ? 'Traces deleted everything it had stored on this device, and saves nothing any more.'
+            {state === 'deleted' ? `Traces deleted everything it had stored on this device, and saves nothing any more.${Platform.OS === 'ios' ? ' A shortcut that hands it something goes on until you turn that off in the Shortcuts app.' : ''}`
               : state === 'failed' ? 'Not everything could be deleted. Close Traces completely, open it again, and try once more.'
                 : 'You can take everything off this device at any time. Files in other folders stay as they are.'}
           </Text>
-          {state !== 'deleted' && <Button wide danger title="Delete all data" disabled={state === 'deleting'} onPress={ask} />}
+          {isReading && <Text look="small">Wait until your files are read.</Text>}
+          {state !== 'deleted' && <Button wide danger title="Delete all data" disabled={state === 'deleting' || isReading} onPress={ask} />}
         </Card>
       )}
     </Page>

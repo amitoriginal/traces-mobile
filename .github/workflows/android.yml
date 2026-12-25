@@ -4,6 +4,10 @@ name: Android
 
 on:
   workflow_dispatch:
+  # Its tests need Google's tools, so they run on their own when something of the native part changed.
+  push:
+    branches: [main]
+    paths: ['modules/traces-collector/android/**', '.github/workflows/android.yml']
 
 permissions: {}
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { parseFile } from '@web/data/parse'
-import { recordsOf, stepsFrom, yearText } from '../src/collect/steps'
+import { byClock, recordsOf, stepsFrom, yearText } from '../src/collect/steps'
 
 const TODAY = '2026-12-16'
 
@@ -31,4 +31,16 @@ it('writes a year that the reader takes back as it was, with its first day', () 
   const { problems, days: read } = parseFile('health-2026.txt', yearText('2026', days, '2026-12-16T21:30:00.000Z'))
   expect(problems).toEqual([])
   expect(read).toEqual([{ ...days[1], floors: 0 }, days[2], days[3]])
+})
+
+it('writes a moment by the clock of the phone', () => {
+  const zone = process.env.TZ
+  const evening = new Date('2026-12-17T02:30:05.000Z')
+  const seen = ['America/New_York', 'Asia/Kolkata', 'UTC', 'America/St_Johns'].map(name => {
+    process.env.TZ = name
+    return byClock(evening)
+  })
+  process.env.TZ = zone
+  if (zone === undefined) delete process.env.TZ
+  expect(seen).toEqual(['2026-12-16T21:30:05-05:00', '2026-12-17T08:00:05+05:30', '2026-12-17T02:30:05+00:00', '2026-12-16T23:00:05-03:30'])
 })

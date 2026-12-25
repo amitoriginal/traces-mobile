@@ -28,8 +28,6 @@ export function YearGrid({ steps, lastDay, placeOf, onOpen }: { steps: Map<DayKe
     for (let day = first; day <= lastDay; day = addDays(day, 7)) found.push(day)
     return found
   }, [first, lastDay])
-  const empty = theme.dark ? '#2c2c2f' : '#ededf0'
-  const ink = theme.dark ? '#efefef' : '#191919'
   // Starts at the newest week. The others are a swipe away.
   useEffect(() => { scroller.current?.scrollToEnd({ animated: false }) }, [lastDay])
 
@@ -62,7 +60,7 @@ export function YearGrid({ steps, lastDay, placeOf, onOpen }: { steps: Map<DayKe
               if (day > lastDay) return null
               const count = steps.get(day)
               const isChosen = day === chosen
-              return <Rect key={day} x={i * STEP + (isChosen ? 1 : 0)} y={k * STEP + (isChosen ? 1 : 0)} width={SQUARE - (isChosen ? 2 : 0)} height={SQUARE - (isChosen ? 2 : 0)} rx={4} fill={count === undefined ? empty : theme.data.heat[levelOf(count)]} stroke={isChosen ? ink : undefined} strokeWidth={isChosen ? 2 : 0} />
+              return <Rect key={day} x={i * STEP + (isChosen ? 1 : 0)} y={k * STEP + (isChosen ? 1 : 0)} width={SQUARE - (isChosen ? 2 : 0)} height={SQUARE - (isChosen ? 2 : 0)} rx={4} fill={count === undefined ? theme.empty : theme.data.heat[levelOf(count)]} stroke={isChosen ? theme.ink : undefined} strokeWidth={isChosen ? 2 : 0} />
             }))}
           </Svg>
         </Pressable>
