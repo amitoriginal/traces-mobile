@@ -7,6 +7,7 @@
 #   see, gone words  they have to be there, or must not be
 #   photo name       wait swipe type back    dark light    text large, text normal
 #   allow            say yes to every question of the phone itself
+#   offline, online  without any connection, and with it again. Only on Android
 #   files            put the made-up files where the phone's own file app shows them
 #
 # A step for one kind of phone begins with ios: or android:
@@ -42,6 +43,24 @@ swipe up
 swipe up
 swipe up
 photo day-end
+open day/2026-12-24
+wait 3
+tap Thursday, December 24, 2026
+wait 2
+photo day-calendar
+tap Tuesday, December 22, 2026
+wait 3
+see Tuesday, December 22, 2026
+photo day-chosen
+tap Play the day
+wait 2
+photo day-playing
+open
+wait 2
+tap Today
+wait 3
+photo day-today
+gone Today
 
 == diary
 open diary
@@ -354,3 +373,28 @@ android: tap ALLOW
 wait 6
 photo folder-loaded
 see Read 34 files
+
+== offline
+android: offline
+android: fresh
+android: see Welcome to Traces
+android: wait 2
+android: tap Look around
+android: wait 10
+android: photo offline-day
+android: see No connection to the street map
+android: open map
+android: wait 3
+android: photo offline-map
+android: online
+android: tap Try again
+android: wait 8
+android: gone No connection to the street map
+android: photo online-again
+android: open settings
+android: wait 1
+android: tap Show streets on maps
+android: open map
+android: wait 3
+android: photo without-streets
+android: gone Who made this map

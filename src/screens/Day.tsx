@@ -11,6 +11,7 @@ import type { Special } from '@web/stats/special'
 import { formatCount, formatDuration, formatKm, formatTimes, formatTripDays } from '@web/ui/format'
 import type { Position } from '../map/camera'
 import { DayMap } from '../map/DayMap'
+import { MapPill } from '../map/MapParts'
 import { useTraces } from '../traces'
 import { Arrow, Calendar } from '../ui/Calendar'
 import { Starred } from '../ui/DayRow'
@@ -161,9 +162,9 @@ function StoryRow({ entry, isLast, later, onChoose, naming, onName, canName }: {
 
 /**
  * One day: its map with a replay, its numbers and everything that happened. `isNewest` says that nobody chose this day, as when the
- * app opens. Then the memories are those of today.
+ * app opens. Then the memories are those of today. `latest` is the way there from any other day.
  */
-export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKey; isNewest?: boolean; onDay: (day: DayKey) => void; onBack?: () => void }) {
+export function DayScreen({ day, isNewest = false, latest, onDay, onBack }: { day: DayKey; isNewest?: boolean; latest?: DayKey; onDay: (day: DayKey) => void; onBack?: () => void }) {
   const { model, today } = useTraces()
   const router = useRouter()
   const { data, spots, spotOf, daysWithData } = model
@@ -218,7 +219,7 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
   )
 
   return (
-    <MapPage ref={page} map={hasMap ? covered => <DayMap story={story} minute={minute} focus={focus} open={open.stop?.spot.id} onStop={open.toggle} covered={covered} still /> : undefined} title={title} panel={panel} onBack={onBack}>
+    <MapPage ref={page} map={hasMap ? covered => <DayMap story={story} minute={minute} focus={focus} open={open.stop?.spot.id} onStop={open.toggle} covered={covered} still /> : undefined} title={title} panel={panel} aside={latest && latest !== day && <MapPill title={latest === today ? 'Today' : 'Latest day'} onPress={() => onDay(latest)} />} onBack={onBack}>
       <SampleNotice />
       {isNewest && <OnThisDay key={`memories of ${today}`} model={model} date={today} onDay={openDay} />}
       <DayFacts story={story} />

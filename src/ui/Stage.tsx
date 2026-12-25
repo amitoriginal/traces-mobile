@@ -14,10 +14,12 @@ const LEAST_MAP = 240
  * A map over the full width with controls floating on it: some above, and a panel below. It takes most of the screen, so whatever
  * comes next still shows that there is more. With `whole`, it takes all of it, and the panel stays above the keyboard.
  */
-export function Stage({ map, top, panel, whole = false, onPanel }: {
+export function Stage({ map, top, panel, aside, whole = false, onPanel }: {
   map: (covered: Covered) => ReactNode
   top: ReactNode
   panel?: ReactNode
+  /** A small button at the left, right above the panel. */
+  aside?: ReactNode
   whole?: boolean
   /** Where the panel begins, from the top of the map. */
   onPanel?: (top: number) => void
@@ -42,7 +44,7 @@ export function Stage({ map, top, panel, whole = false, onPanel }: {
       <View pointerEvents="none" style={[styles.shade, { height: insets.top + 26, backgroundImage: `linear-gradient(${theme.dark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(255, 255, 255, 0.8)'}, transparent)` }]} />
       <View pointerEvents="box-none" style={[styles.top, { top: insets.top + 8 }]} onLayout={measure(setAbove)}>{top}</View>
       <View pointerEvents="box-none" style={[styles.bottom, { bottom: (panel ? SIDE : 10) + edge }]}>
-        <View pointerEvents="box-none" style={styles.credits}><Credits /></View>
+        <View pointerEvents="box-none" style={styles.above}><View>{aside}</View><Credits /></View>
         {panel && <View onLayout={measure(setBelow)}><Glass style={styles.panel}>{panel}</Glass></View>}
       </View>
     </View>
@@ -54,6 +56,6 @@ const styles = StyleSheet.create({
   shade: { position: 'absolute', top: 0, left: 0, right: 0 },
   top: { position: 'absolute', left: SIDE, right: SIDE, gap: 10 },
   bottom: { position: 'absolute', left: SIDE, right: SIDE, gap: 8 },
-  credits: { flexDirection: 'row', justifyContent: 'flex-end' },
+  above: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   panel: { borderRadius: ROUND, borderCurve: 'continuous', padding: 16, gap: 10 },
 })

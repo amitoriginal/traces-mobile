@@ -52,7 +52,10 @@ export function WeekLines({ weeks, parts, chosen, onChoose }: { weeks: DayKey[];
         onPress={({ nativeEvent }) => onChoose(weeks[Math.max(0, Math.min(weeks.length - 1, Math.floor(nativeEvent.locationY / line)))]!)}
         style={{ height: weeks.length * line }}
       >
-        {weeks.map((week, i) => (i === 0 || month(week) !== month(weeks[i - 1]!)) && <Text key={week} look="tiny" tone="soft" maxFontSizeMultiplier={1.2} style={[styles.month, { top: i * line - 1 }]}>{month(week)}</Text>)}
+        {/* A touch counts from the edge of the chart, so nothing in it takes one. */}
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {weeks.map((week, i) => (i === 0 || month(week) !== month(weeks[i - 1]!)) && <Text key={week} look="tiny" tone="soft" maxFontSizeMultiplier={1.2} style={[styles.month, { top: i * line - 1 }]}>{month(week)}</Text>)}
+        </View>
         {width > 0 && (
           <Svg width={width} height={weeks.length * line} style={styles.drawing} pointerEvents="none">
             {weeks.flatMap((week, i) => [

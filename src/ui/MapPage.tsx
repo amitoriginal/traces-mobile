@@ -17,7 +17,7 @@ const FADE = [0.85, 0.65, 0.45, 0.28, 0.14, 0.05]
  * A page that begins with a map over the full width, and goes on with cards below it. Without a map, what floats on it simply
  * stands above the cards. `title` is what the page is about, next to the way back.
  */
-export function MapPage({ ref, map, title, panel, onBack, children }: { ref?: Ref<ScrollViewInstance>; map?: (covered: Covered) => ReactNode; title: ReactNode; panel: ReactNode; onBack?: () => void; children: ReactNode }) {
+export function MapPage({ ref, map, title, panel, aside, onBack, children }: { ref?: Ref<ScrollViewInstance>; map?: (covered: Covered) => ReactNode; title: ReactNode; panel: ReactNode; aside?: ReactNode; onBack?: () => void; children: ReactNode }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const [scrolled] = useState(() => new Animated.Value(0))
@@ -31,7 +31,7 @@ export function MapPage({ ref, map, title, panel, onBack, children }: { ref?: Re
         {title}
         {map && <TiltButton />}
       </View>
-      {map && <StreetsQuestion />}
+      {map ? <StreetsQuestion /> : aside}
     </>
   )
   return (
@@ -47,7 +47,7 @@ export function MapPage({ ref, map, title, panel, onBack, children }: { ref?: Re
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], { useNativeDriver: true })}
         >
           {map
-            ? <Stage map={map} top={top} panel={panel} onPanel={setPanelTop} />
+            ? <Stage map={map} top={top} panel={panel} aside={aside} onPanel={setPanelTop} />
             : <View style={[cardsBelow, { paddingTop: insets.top + 8 }]}>{top}<Card>{panel}</Card></View>}
           <View style={cardsBelow}>{children}</View>
         </Animated.ScrollView>

@@ -77,6 +77,8 @@ const steps = {
     adb('push', 'web/test-data/Traces', '/sdcard/Documents/From-a-laptop')
   },
   back: async () => { shell('input', 'keyevent', '4'); await wait(0.9) },
+  offline: async () => { shell('cmd', 'connectivity', 'airplane-mode', 'enable'); await wait(1.5) },
+  online: async () => { shell('cmd', 'connectivity', 'airplane-mode', 'disable'); await wait(3) },
   dark: () => { shell('cmd', 'uimode', 'night', 'yes') },
   light: () => { shell('cmd', 'uimode', 'night', 'no') },
   text: async size => { shell('settings', 'put', 'system', 'font_scale', size === 'large' ? '2.0' : '1.0'); await wait(1.5) },

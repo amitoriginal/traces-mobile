@@ -52,7 +52,10 @@ export function YearGrid({ steps, lastDay, placeOf, onOpen }: { steps: Map<DayKe
           onAccessibilityAction={({ nativeEvent }) => go(nativeEvent.actionName === 'increment' ? 1 : -1)}
           style={{ width: weeks.length * STEP, height: months + 7 * STEP }}
         >
-          {weeks.map((week, i) => (i === 0 || week.slice(0, 7) !== weeks[i - 1]!.slice(0, 7)) && i < weeks.length - 1 && <Text key={week} look="tiny" tone="soft" maxFontSizeMultiplier={1.4} style={[styles.month, { left: i * STEP }]}>{formatDay(week, { month: 'short' })}</Text>)}
+          {/* A touch counts from the edge of the chart, so nothing in it takes one. */}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {weeks.map((week, i) => (i === 0 || week.slice(0, 7) !== weeks[i - 1]!.slice(0, 7)) && i < weeks.length - 1 && <Text key={week} look="tiny" tone="soft" maxFontSizeMultiplier={1.4} style={[styles.month, { left: i * STEP }]}>{formatDay(week, { month: 'short' })}</Text>)}
+          </View>
           <Svg width={weeks.length * STEP} height={7 * STEP} style={{ marginTop: months }} pointerEvents="none">
             {weeks.flatMap((week, i) => Array.from({ length: 7 }, (_, k) => {
               const day = addDays(week, k)

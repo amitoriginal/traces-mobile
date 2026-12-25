@@ -22,6 +22,11 @@ export function MapButton({ label, onPress, children }: { label: string; onPress
   )
 }
 
+/** A button with a word on a map. */
+export const MapPill = ({ title, onPress, label = title }: { title: string; onPress: () => void; label?: string }) => (
+  <Glass style={styles.pill} interactive><Press onPress={onPress} accessibilityLabel={label} round={TOUCH} style={styles.pillInside}><Text look="small" bold>{title}</Text></Press></Glass>
+)
+
 /** Switches between looking down and looking across. Only with streets, because outlines have nothing that could stand up. */
 export function TiltButton() {
   const flat = useSetting('flat')
@@ -35,7 +40,7 @@ export function StreetsQuestion() {
   const streets = useSetting('streets')
   const [asking, setAsking] = useState(false)
   if (streets !== false) return null
-  if (!asking) return <Glass style={styles.pill} interactive><Press onPress={() => setAsking(true)} round={TOUCH} style={styles.pillInside}><Text look="small" bold>Show streets</Text></Press></Glass>
+  if (!asking) return <View style={styles.right}><MapPill title="Show streets" onPress={() => setAsking(true)} /></View>
   return (
     <Glass style={styles.question}>
       <Text look="small">{STREETS_NOTE}</Text>
@@ -55,15 +60,17 @@ export const NoStreets = ({ onRetry }: { onRetry: () => void }) => (
   </Glass>
 )
 
-/** Who made the map. It shows by itself first, and then waits behind a small button. */
+/** Who made the street map. It shows by itself first, and then waits behind a small button. The outlines need no credits. */
 export function Credits() {
   const theme = useTheme()
+  const streets = useSetting('streets')
   const [isOpen, setOpen] = useState(true)
   useEffect(() => {
     if (!isOpen) return
     const timer = setTimeout(setOpen, CREDITS_TIME, false)
     return () => clearTimeout(timer)
   }, [isOpen])
+  if (!streets) return null
   const link = (title: string, address: string) => <Text look="tiny" accessibilityRole="link" onPress={() => { void Linking.openURL(address) }}>{title}</Text>
   return (
     <View style={[styles.credits, { backgroundColor: theme.data.onMap }]}>
@@ -76,7 +83,8 @@ export function Credits() {
 const styles = StyleSheet.create({
   round: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2 },
   inside: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  pill: { borderRadius: TOUCH / 2, alignSelf: 'flex-end' },
+  right: { alignSelf: 'flex-end' },
+  pill: { borderRadius: TOUCH / 2, alignSelf: 'flex-start' },
   pillInside: { minHeight: TOUCH, paddingHorizontal: 18, justifyContent: 'center' },
   question: { borderRadius: 24, padding: 16, gap: 12 },
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

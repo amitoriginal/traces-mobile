@@ -2,8 +2,13 @@ import { Camera, Map, type CameraRef, type ViewStateChangeEvent } from '@maplibr
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { StyleSheet, View as Box, type NativeSyntheticEvent } from 'react-native'
 import { useSetting } from '@web/data/settings'
+import { SIDE, TOUCH } from '../ui/theme'
 import { CLOSEST, EDGE, FARTHEST, lookAt, lookAtAll, projector, tiltAt, type Covered, type Position, type Size, type View } from './camera'
+import { NoStreets } from './MapParts'
 import { useDrawing, type Drawing } from './streets'
+
+/** Above the small buttons, which lie right above the panel. */
+const BUTTONS = TOUCH + 18
 
 export interface MapHandle {
   /** Moves the map to show all places. */
@@ -108,6 +113,9 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
         </Map>
       )}
       {over}
+      {drawing.unavailable && <Box pointerEvents="box-none" style={[styles.notice, { bottom: covered.bottom + BUTTONS }]}><NoStreets onRetry={drawing.retry} /></Box>}
     </Box>
   )
 }
+
+const styles = StyleSheet.create({ notice: { position: 'absolute', left: SIDE, right: SIDE } })

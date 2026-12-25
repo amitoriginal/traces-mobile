@@ -11,5 +11,5 @@ export default function DayTab() {
   const latest = days.at(-1)
   const newest = days.findLast(d => d <= model.lastDay) ?? latest ?? model.lastDay
   const day = chosen && latest && chosen >= days[0]! && chosen <= latest ? chosen : newest
-  return <DayScreen day={day} isNewest={day >= newest} onDay={setChosen} />
+  return <DayScreen day={day} isNewest={day >= newest} latest={latest} onDay={setChosen} />
 }

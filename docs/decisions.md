@@ -108,6 +108,12 @@ unseen buttons lie over it for them (`src/map/Reachable.tsx`).
 Expo can send new code to installed apps. That would be another address that the app contacts, and code that nobody has looked at. A new version is a new
 build.
 
+## Libraries: few, a week old, and none that isn't needed
+
+There are about twenty, most of them Expo's own. npm refuses anything newer than a week, and nothing runs while it is installed (`.npmrc`), as in the web app. On
+26 December 2026 `npm audit` named eight holes, and none of them reaches the app: one is in a tool that only builds it, and the others are in the part of
+`react-native-svg` that reads style sheets, which this app never uses. Newer versions of Expo's libraries were four days old then, so they come with the next update.
+
 ## Checked by a walk, on both phones alike
 
 `scripts/look/walk.txt` lists what a person does, step by step. Android follows it through `adb`, the iPhone through Apple's own UI tests on GitHub's Mac, and both

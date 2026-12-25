@@ -16,6 +16,8 @@ export default defineConfig({
       { find: /^fake-indexeddb\/auto$/, replacement: here('tests/nothing.ts') },
       { find: /^expo-sqlite$/, replacement: here('tests/sqlite.ts') },
       { find: /^.*\/modules\/traces-collector$/, replacement: here('tests/collector.ts') },
+      { find: /^expo-file-system$/, replacement: here('tests/files.ts') },
+      { find: /^react-native$/, replacement: here('tests/phone.ts') },
     ],
   },
   test: {

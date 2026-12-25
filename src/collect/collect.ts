@@ -2,7 +2,7 @@ import { Directory, File } from 'expo-file-system'
 import { AppState, Platform } from 'react-native'
 import { toDayKey } from '@web/data/dates'
 import { backupSaved, db, deleteEverything, loadFiles, readEntries, readStored, type LoadProgress, type LoadResult } from '@web/data/db'
-import { countEntries, toBackupText } from '@web/data/entries'
+import { countEntries, parseBackup, toBackupText } from '@web/data/entries'
 import { mergeDays } from '@web/data/merge'
 import collector, { type Access, type Source } from '../../modules/traces-collector'
 import { makeStore } from '../store'
@@ -69,14 +69,18 @@ async function takePhotos() {
 
 /**
  * Names and notes exist only in this app, so they also go into a file next to what the phone saves. It comes back with the phone's
- * own backup, and by hand with Save a copy.
+ * own backup, and by hand with Save a copy. What counts is the file itself: names that came with another folder aren't in it yet.
  */
 async function keepEntries() {
-  const { changedAt, backupAt } = await readStored()
+  const { changedAt } = await readStored()
+  if (!changedAt) return
+  const file = new File(ownFolder(), BACKUP_FILE)
+  const kept = file.exists ? parseBackup(await file.text()).backup?.savedAt : undefined
+  if (kept && Date.parse(kept) >= Date.parse(changedAt)) return
   const entries = await readEntries()
-  if (!changedAt || (backupAt && Date.parse(changedAt) <= Date.parse(backupAt)) || (!countEntries(entries) && !backupAt)) return
+  if (!countEntries(entries) && !kept) return
   const savedAt = new Date(Math.max(Date.now(), Date.parse(changedAt))).toISOString()
-  new File(ownFolder(), BACKUP_FILE).write(toBackupText(entries, savedAt))
+  file.write(toBackupText(entries, savedAt))
   await backupSaved(savedAt)
 }
 
@@ -151,13 +155,13 @@ export type Loaded = { status: 'idle' | 'reading' | 'failed' } | { status: 'done
 export const loading = makeStore<Loaded>({ status: 'idle' })
 export const progress = makeStore<LoadProgress>({ done: 0, total: 0, storing: false })
 
-async function load(pick: () => Promise<File[] | undefined>, options: { whole: boolean; again?: boolean }) {
+async function load(pick: () => Promise<File[] | undefined>, again = false) {
   const files = await pick()
   if (!files) return
   progress.set({ done: 0, total: files.length, storing: false })
   loading.set({ status: 'reading' })
   try {
-    loading.set({ status: 'done', result: await loadFiles(files.map(readable), { ...options, onProgress: progress.set }) })
+    loading.set({ status: 'done', result: await loadFiles(files.map(readable), { again, onProgress: progress.set }) })
     await keepEntries()
   } catch (error) {
     console.error('Loading failed', error)
@@ -168,9 +172,12 @@ async function load(pick: () => Promise<File[] | undefined>, options: { whole: b
 /** The phone throws when someone closes its picker without choosing, and that is no mistake. */
 const pickFolder = () => Directory.pickDirectoryAsync().catch(() => undefined)
 
-/** Files that shortcuts or another phone have saved. `again` reads those too that haven't changed. */
-export const loadFolder = (again = false) => load(async () => { const folder = await pickFolder(); return folder && filesIn(folder) }, { whole: true, again })
-export const loadSingle = () => load(async () => { const picked = await File.pickFileAsync({ multipleFiles: true }); return picked.canceled ? undefined : picked.result }, { whole: false })
+/**
+ * Files that shortcuts or another phone have saved. `again` reads those too that haven't changed. The web app takes a file that isn't in
+ * the folder for a deleted one, and here that would be all files of this phone, so nobody says that this folder is everything.
+ */
+export const loadFolder = (again = false) => load(async () => { const folder = await pickFolder(); return folder && filesIn(folder) }, again)
+export const loadSingle = () => load(async () => { const picked = await File.pickFileAsync({ multipleFiles: true }); return picked.canceled ? undefined : picked.result })
 
 /**
  * Writes all that this phone has saved by itself into a folder that the person picks, as plain files. Another phone can load them.
