@@ -62,10 +62,12 @@ public final class TracesCollectorModule: Module {
       try await Steps.read(from: Date(timeIntervalSince1970: from / 1000), to: Date(timeIntervalSince1970: to / 1000))
     }
 
-    /// When and where photos were taken, the oldest first. No picture is opened, and those without a place are left out.
+    /// When and where photos were taken, the oldest first. No picture is opened, and those without a place are left out. One from a
+    /// friend can come weeks after it was taken, and Photos doesn't say when it came. So the weeks before are looked at each time.
     AsyncFunction("readPhotos") { (since: Double) -> [String] in
       let options = PHFetchOptions()
-      options.predicate = NSPredicate(format: "creationDate > %@", Date(timeIntervalSince1970: since / 1000) as NSDate)
+      let weeks: TimeInterval = 60 * 24 * 60 * 60
+      options.predicate = NSPredicate(format: "creationDate > %@", Date(timeIntervalSince1970: max(0, since / 1000 - weeks)) as NSDate)
       options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
       var lines: [String] = []
       PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { photo, _, _ in

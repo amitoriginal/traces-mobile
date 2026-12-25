@@ -11,14 +11,13 @@ import { FIRST_STEPS, recordsOf, stepsFrom, yearText } from './steps'
 /** What this phone can save by itself. Screen time on an iPhone comes from a shortcut, because no app may read it there. */
 export const SOURCES: Source[] = Platform.OS === 'ios' ? ['places', 'steps', 'photos'] : ['places', 'steps', 'photos', 'screen']
 const DAY = 86_400_000
-/** Photos can come later than they were taken, such as from a friend. So the last weeks are looked through each time. */
-const PHOTOS_AGAIN = 60 * DAY
 const PHOTOS_FILE = 'photos-this-phone.txt'
 const BACKUP_FILE = 'backup.json'
 
 const nameOf = (source: Source) => `collects ${source}`
 const isOn = async (source: Source) => (await db.meta.get(nameOf(source)))?.value === 'on'
-const remember = (key: string, value: string) => db.meta.put({ key, value })
+/** In one go of its own, so it isn't lost along with something else that is stored at the same time and fails. */
+const remember = (key: string, value: string) => db.transaction('rw', db.meta, () => db.meta.put({ key, value }))
 
 export interface SourceState { on: boolean; access: Access; failed?: boolean }
 /** How things stand with each source, for the Data tab. Empty until it has been looked up. */
@@ -52,18 +51,20 @@ async function takeSteps() {
   await db.transaction('rw', db.days, db.meta, async () => {
     const known = await db.days.bulkGet(days.map(d => d.date))
     await db.days.bulkPut(mergeDays(known.filter(d => d !== undefined), days))
-    await remember('savedAt', now.toISOString())
-    await remember('steps read', now.toISOString())
+    await db.meta.bulkPut([{ key: 'savedAt', value: now.toISOString() }, { key: 'steps read', value: now.toISOString() }])
   })
 }
 
 async function takePhotos() {
-  const now = Date.now()
-  const last = Date.parse((await db.meta.get('photos read'))?.value ?? '') || 0
-  const lines = await collector.readPhotos(Math.max(0, last - PHOTOS_AGAIN))
+  const now = new Date()
+  const access = sources.get().photos?.access
+  const [last = '', allowed] = (await db.meta.get('photos read'))?.value.split(' ') ?? []
+  // Whoever picks more photos, or allows all of them, brings old ones into sight. Otherwise only new ones are read.
+  const isAll = access === 'granted' && allowed === access
+  const lines = await collector.readPhotos(isAll ? Date.parse(last) - DAY : 0)
   // They go through the same reader as a file of a shortcut, because it knows when two photos are the same one.
   if (lines.length) await loadFiles([{ name: PHOTOS_FILE, size: lines.length, text: async () => lines.join('\n') }], { again: true })
-  await remember('photos read', new Date(now).toISOString())
+  await remember('photos read', `${now.toISOString()} ${access}`)
 }
 
 /**

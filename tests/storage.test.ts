@@ -43,17 +43,24 @@ it('answers once for a whole load, and nothing after someone stopped listening',
 
 it('stores all of a change or nothing', async () => {
   const notes = await listen(readNotes)
+  const seen: unknown[] = []
+  let stop = () => {}
   await expect(db.transaction('rw', db.dayNotes, async () => {
     await db.dayNotes.put({ day: '2026-12-16', note: 'Half' })
+    // A page that opens just now looks in the middle of it.
+    stop = watch(readNotes, answer => seen.push(answer))
+    await settled()
     throw new Error('The phone is full')
   })).rejects.toThrow('full')
   await settled()
   expect(await readNotes()).toEqual([])
-  expect(notes.answers).toHaveLength(1)
+  expect(notes.answers.at(-1)).toEqual([])
+  expect(seen.at(-1)).toEqual([])
   // And the next change works as if nothing had happened.
   await writeNote('2026-12-16', 'Whole')
   expect((await readNotes()).map(n => n.note)).toEqual(['Whole'])
   notes.stop()
+  stop()
 })
 
 it('keeps rows in the order of their keys, and finds the days between two others', async () => {

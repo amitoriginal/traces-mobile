@@ -36,7 +36,10 @@ function tellAll() {
   for (const watcher of [...watchers]) if (meet(watcher.reads, now)) watcher.ask()
 }
 
-/** Keeps quiet until some work is done, because what it writes counts only when all of it is there. */
+/**
+ * Keeps quiet until some work is done, because what it writes counts only when all of it is there. It tells also when the work has
+ * failed: someone may have looked in the middle of it, and seen what is gone again.
+ */
 export async function inOneGo<T>(work: () => Promise<T>): Promise<T> {
   held++
   try {
@@ -46,9 +49,6 @@ export async function inOneGo<T>(work: () => Promise<T>): Promise<T> {
     if (written.size) tellAll()
   }
 }
-
-/** Nothing of it was kept, so there is nothing to tell. */
-export const forgetWritten = () => { written = new Map() }
 
 /**
  * Answers a question now, and again whenever something changes that it read. Only what is read before the first wait counts, and

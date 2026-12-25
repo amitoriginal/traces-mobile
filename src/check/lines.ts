@@ -117,7 +117,12 @@ export async function linesOfFiles(files: { name: string; text: string }[]) {
   const { problems, ...found } = await loadFiles(files.map(({ name, text }) => ({ name, size: text.length, text: () => Promise.resolve(text) })))
   const data: Dataset = { isSample: false, ...await readLoaded(), ...await readEntries() }
   const stored = await readStored()
-  return [`loaded: ${say(found)}`, ...problems.map(problem => `problem: ${say(problem)}`), ...stored.files.map(file => `file: ${say(file)}`), ...everything(data, await loadCityNames())]
+  return [
+    `loaded: ${say(found)}`, ...problems.map(problem => `problem: ${say(problem)}`),
+    // Not their size, because the page Check reads JSON files in another form.
+    ...stored.files.map(file => `file: ${say({ ...file, size: undefined })}`),
+    ...everything(data, await loadCityNames()),
+  ]
 }
 
 /** How long the first screen, the diary with its stars, and the findings of Trends take with so many years, in milliseconds. */

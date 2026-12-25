@@ -156,13 +156,13 @@ final class Look: XCTestCase {
     say("   NOT THERE: \(words)\n   but: \(all.joined(separator: " | ").prefix(900))")
   }
 
-  /// The questions of the phone itself, one after the other, as long as there are any. "Turn On All" is a switch, so each is only tapped once.
+  /// The questions of the phone itself, one after the other, as long as there are any. "Turn On All" is a switch, so it is only tapped once.
   private func allow() {
     var answers = ["Allow While Using App", "Change to Always Allow", "Allow Full Access", "Turn On All", "Allow", "OK"]
-    while true {
+    for _ in 0..<8 {
       pause(1.5)
       guard let (words, place, found) = nextAnswer(answers, in: [system, app]) else { return }
-      answers.removeAll { $0 == words }
+      if words == "Turn On All" { answers.removeAll { $0 == words } }
       tap(found, in: place)
     }
   }

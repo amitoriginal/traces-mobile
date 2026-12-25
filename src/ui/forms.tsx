@@ -149,12 +149,13 @@ export function NoteForm({ current, onSave, onDone }: { current: string; onSave:
   }
   return (
     <View style={styles.form}>
-      <Field value={typed} onChangeText={setTyped} onBlur={() => { void keep() }} placeholder="What made this day different?" accessibilityLabel="Note" maxLength={NOTE_LENGTH} multiline autoFocus style={styles.note} />
-      {failed && <NotStored />}
-      <View style={[styles.row, styles.end]}>
+      {/* Above the field, because the keyboard would hide what is below it. */}
+      <View style={[styles.row, styles.apart]}>
         <Button title="Cancel" onPress={() => { void close(before) }} />
         <Button title="Save" onPress={() => { void close(typed) }} />
       </View>
+      <Field value={typed} onChangeText={setTyped} onBlur={() => { void keep() }} placeholder="What made this day different?" accessibilityLabel="Note" maxLength={NOTE_LENGTH} multiline autoFocus style={styles.note} />
+      {failed && <NotStored />}
     </View>
   )
 }
@@ -162,7 +163,7 @@ export function NoteForm({ current, onSave, onDone }: { current: string; onSave:
 const styles = StyleSheet.create({
   form: { gap: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  end: { justifyContent: 'flex-end' },
+  apart: { justifyContent: 'space-between' },
   kind: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   grow: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   field: { minHeight: TOUCH + 6, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },

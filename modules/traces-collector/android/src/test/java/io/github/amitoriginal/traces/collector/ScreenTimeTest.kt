@@ -27,4 +27,9 @@ class ScreenTimeTest {
     val text = ScreenTime.textOf(listOf(Use("a", 50 * minute, 70 * minute), Use("b", 70 * minute, 71 * minute + 5000)), 0) { it.uppercase() }
     assertEquals("hour 0\nA (10m 0s)\nhour 1\nA (10m 0s)\nB (1m 5s)\n", text)
   }
+
+  @Test fun `counts an app that was open over midnight for this day only from midnight on`() {
+    val evening = ScreenTime.usesIn(listOf(Noted("a", -30 * minute, SHOWN), Noted("a", 10 * minute, HIDDEN)), 1440 * minute)
+    assertEquals("hour 0\nA (10m 0s)\n", ScreenTime.textOf(evening, 0) { it.uppercase() })
+  }
 }

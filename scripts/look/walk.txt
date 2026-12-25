@@ -5,7 +5,9 @@
 #   open page        go to a page by its address
 #   tap words        tap what says these words, or begins with them
 #   see, gone words  they have to be there, or must not be
-#   photo name       wait swipe type back allow    dark light    text large, text normal
+#   photo name       wait swipe type back    dark light    text large, text normal
+#   allow            say yes to every question of the phone itself
+#   files            put the made-up files where the phone's own file app shows them
 #
 # A step for one kind of phone begins with ios: or android:
 
@@ -51,6 +53,15 @@ photo diary-2
 swipe down
 swipe down
 swipe down
+tap Search
+wait 1
+type madrid
+wait 2
+photo diary-search
+back
+back
+open diary
+wait 1
 tap Trips
 wait 1
 photo trips
@@ -271,3 +282,75 @@ photo collect-photos
 android: tap Screen time
 android: wait 2
 android: photo collect-screen
+
+== naming
+start
+open check?own=1
+wait 5
+see Stored
+open day/2026-12-15
+wait 5
+tap 2 Place
+wait 1
+tap Name this place
+wait 2
+photo naming-day
+type Library
+tap Save
+wait 2
+see 2 Library
+photo naming-day-done
+swipe up
+swipe up
+tap Add a note
+wait 2
+photo naming-note
+type Rain all day
+tap Save
+wait 1
+see Rain all day
+photo naming-note-done
+open map
+wait 6
+tap Berlin:
+wait 1
+tap Name this area
+wait 2
+photo naming-area
+type Summer town
+tap Save
+wait 2
+see Summer town
+photo naming-area-done
+open name-places
+wait 5
+tap Name
+wait 2
+photo naming-places
+type Bakery
+tap Save
+wait 3
+see 2 of
+photo naming-places-next
+
+== folder
+fresh
+see Welcome to Traces
+wait 2
+tap Use my own data
+wait 2
+android: files
+tap Load Traces folder
+wait 3
+photo folder-picker
+ios: tap From a laptop
+ios: wait 2
+ios: photo folder-picker-2
+ios: tap Open
+android: tap Documents
+android: tap From-a-laptop
+android: tap USE THIS FOLDER
+android: tap ALLOW
+wait 6
+photo folder-loaded
+see Read 34 files

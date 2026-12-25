@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Covered } from '../map/camera'
 import { MapButton, StreetsQuestion, TiltButton } from '../map/MapParts'
 import { Icon } from './Icon'
+import { AboveKeyboard } from './keyboard'
 import { cardsBelow } from './Page'
 import { Card } from './parts'
 import { Stage } from './Stage'
@@ -20,9 +21,9 @@ export function MapPage({ ref, map, title, panel, onBack, children }: { ref?: Re
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const [scrolled] = useState(() => new Animated.Value(0))
-  /** How far down the map reaches. */
-  const [mapEnd, setMapEnd] = useState(0)
-  const covered = Math.max(0, mapEnd - insets.top)
+  /** Until there, only the map scrolls below the time, and that stays readable on it. */
+  const [panelTop, setPanelTop] = useState(0)
+  const covered = Math.max(0, panelTop - insets.top - 24)
   const top = (
     <>
       <View style={styles.controls}>
@@ -35,20 +36,22 @@ export function MapPage({ ref, map, title, panel, onBack, children }: { ref?: Re
   )
   return (
     <View style={[styles.page, { backgroundColor: theme.page }]}>
-      <Animated.ScrollView
-        ref={ref}
-        contentInsetAdjustmentBehavior="never"
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-        scrollEventThrottle={16}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], { useNativeDriver: true })}
-      >
-        {map
-          ? <View onLayout={({ nativeEvent: { layout } }) => setMapEnd(layout.height)}><Stage map={map} top={top} panel={panel} /></View>
-          : <View style={[cardsBelow, { paddingTop: insets.top + 8 }]}>{top}<Card>{panel}</Card></View>}
-        <View style={cardsBelow}>{children}</View>
-      </Animated.ScrollView>
+      <AboveKeyboard>
+        <Animated.ScrollView
+          ref={ref}
+          contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrolled } } }], { useNativeDriver: true })}
+        >
+          {map
+            ? <Stage map={map} top={top} panel={panel} onPanel={setPanelTop} />
+            : <View style={[cardsBelow, { paddingTop: insets.top + 8 }]}>{top}<Card>{panel}</Card></View>}
+          <View style={cardsBelow}>{children}</View>
+        </Animated.ScrollView>
+      </AboveKeyboard>
       {/* Once cards scroll below the time and the battery, those stay readable. */}
       <Animated.View pointerEvents="none" style={[styles.edge, { opacity: scrolled.interpolate({ inputRange: [covered, covered + 24], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
         <View style={{ height: insets.top, backgroundColor: theme.page }} />

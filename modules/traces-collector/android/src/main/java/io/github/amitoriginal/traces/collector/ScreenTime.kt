@@ -26,6 +26,8 @@ internal object ScreenTime {
   private const val WORK = "screen time"
   /** Android forgets single events after some days, so every day that is over is written down once. */
   private const val DAYS_KEPT = 7
+  /** An app that was opened in the evening can still be open after midnight, so the hours before a day are looked at, too. */
+  private const val EVENING = 6 * 60 * 60 * 1000L
   /** Shorter looks at an app only fill the list. */
   private const val LEAST = 5_000L
 
@@ -50,7 +52,7 @@ internal object ScreenTime {
       val name = "screentime-$day.txt"
       if (File(SavedFiles.folder(context), name).exists()) continue
       val (from, to) = day.atStartOfDay(zone).toInstant().toEpochMilli() to day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-      val uses = usesIn(eventsIn(context, from, to), to)
+      val uses = usesIn(eventsIn(context, from - EVENING, to), to).filter { it.to > from }
       // A day without any event is one that Android has forgotten, and not one without the phone.
       if (uses.isNotEmpty()) SavedFiles.write(context, textOf(uses, from) { nameOf(context, it) }, name)
     }

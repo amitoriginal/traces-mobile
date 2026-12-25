@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { compare } from './compare.mjs'
 
 const APP = 'io.github.amitoriginal.traces'
 const ADB = process.env.ANDROID_HOME ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb') : 'adb'
@@ -70,6 +71,11 @@ const steps = {
     await wait(0.9)
   },
   type: async text => { shell('input', 'text', text.replaceAll(' ', '%s')); await wait(0.5) },
+  // The made-up files, where the phone's own file app shows them.
+  files: () => {
+    shell('rm', '-rf', '/sdcard/Documents/From*')
+    adb('push', 'web/test-data/Traces', '/sdcard/Documents/From-a-laptop')
+  },
   back: async () => { shell('input', 'keyevent', '4'); await wait(0.9) },
   dark: () => { shell('cmd', 'uimode', 'night', 'yes') },
   light: () => { shell('cmd', 'uimode', 'night', 'no') },
@@ -77,12 +83,12 @@ const steps = {
   // The questions of the phone itself, one after the other, as long as there are any. "Allow all" is a switch, so it is only tapped once.
   allow: async () => {
     const answers = ['Get started', 'While using the app', 'Allow all', 'Allow all the time', 'Allow']
-    for (;;) {
+    for (let i = 0; i < 8; i++) {
       await wait(1.5)
       const all = onScreen()
       const yes = answers.map(words => all.find(n => n.words.includes(words))).find(Boolean)
       if (!yes) return
-      answers.splice(answers.findIndex(words => yes.words.includes(words)), 1)
+      if (yes.words.includes('Allow all')) answers.splice(answers.indexOf('Allow all'), 1)
       shell('input', 'tap', String((yes.left + yes.right) >> 1), String((yes.top + yes.bottom) >> 1))
     }
   },
@@ -98,6 +104,17 @@ for (const line of readFileSync(new URL('walk.txt', import.meta.url), 'utf8').sp
   if (!step || phone === 'ios' || (wanted.length && !wanted.includes(part))) continue
   if (!steps[step]) throw new Error(`No step like this: ${line}`)
   await steps[step](value)
+}
+// Only an app built for development, or an emulator with `adb root`, lets anyone read what the page Check wrote.
+if (!wanted.length || wanted.includes('check')) {
+  mkdirSync(`${OUT}/check`, { recursive: true })
+  for (const name of ['person.txt', 'files.txt', 'times.json']) {
+    for (const command of [`run-as ${APP} cat files/check/${name}`, `cat /data/data/${APP}/files/check/${name}`]) {
+      const text = execFileSync(ADB, ['exec-out', `${command} 2>/dev/null`], { encoding: 'utf8', maxBuffer: 64e6 })
+      if (text) writeFileSync(`${OUT}/check/${name}`, text)
+    }
+  }
+  if (compare(`${OUT}/check`)) problems.push('the rules on this engine')
 }
 const errors = [...new Set(adb('logcat', '-d', '-s', 'ReactNativeJS:W', 'AndroidRuntime:E').split(/\r?\n/).filter(l => / [WEF] /.test(l)).map(l => l.slice(l.indexOf(': ') + 2, 400)))]
 if (errors.length) console.log(`\nThe app complained:\n${errors.join('\n')}`)

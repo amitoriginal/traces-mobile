@@ -173,6 +173,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   layers: { borderRadius: TOUCH / 2, padding: 4 },
   title: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  hint: { flexGrow: 1, flexShrink: 1, flexBasis: 180 },
+  hint: { flexShrink: 1 },
   listed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, minHeight: TOUCH, paddingVertical: 10 },
 })

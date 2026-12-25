@@ -33,12 +33,15 @@ internal object Photos {
     else -> "unasked"
   }
 
-  /** The oldest first, and only those with a place. A phone writes the time of the clocks where the photo was taken into it. */
+  /**
+   * Those that came to the phone since a moment, the oldest first, and only with a place. One from a friend can come long after it was
+   * taken. A phone writes the time of the clocks where the photo was taken into it.
+   */
   fun read(context: Context, since: Long): List<String> {
     val lines = mutableListOf<String>()
     val columns = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN)
     val files = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-    context.contentResolver.query(files, columns, "${MediaStore.Images.Media.DATE_TAKEN} > ?", arrayOf(since.toString()), "${MediaStore.Images.Media.DATE_TAKEN} ASC")?.use { found ->
+    context.contentResolver.query(files, columns, "${MediaStore.Images.Media.DATE_ADDED} >= ?", arrayOf((since / 1000).toString()), "${MediaStore.Images.Media.DATE_TAKEN} ASC")?.use { found ->
       while (found.moveToNext()) {
         val address = ContentUris.withAppendedId(files, found.getLong(0))
         val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(address) else address

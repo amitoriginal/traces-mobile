@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
-import { forgetWritten, inOneGo, noteRead, noteWritten } from './changes'
+import { inOneGo, noteRead, noteWritten } from './changes'
 import { openStorage } from './open'
 
 /**
@@ -187,7 +187,8 @@ export default class Dexie {
 
   /**
    * One after the other, and either all of it is stored or nothing. One inside another would wait for itself forever.
-   * `db.ts` does that nowhere.
+   * `db.ts` does that nowhere. What is written without one while one goes on becomes a part of it, and goes with it if it fails. So
+   * whoever writes from outside of `db.ts` uses one, too.
    */
   transaction<R>(_mode: 'rw', ...parts: [...tables: (AnyTable | AnyTable[])[], work: () => Promise<R>]): Promise<R> {
     const work = parts.at(-1) as () => Promise<R>
@@ -202,7 +203,6 @@ export default class Dexie {
         return done
       } catch (error) {
         this.file.execSync('ROLLBACK')
-        forgetWritten()
         throw error
       }
     }))

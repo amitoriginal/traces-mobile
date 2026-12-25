@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { compare } from './compare.mjs'
 
 const APP = 'io.github.amitoriginal.traces'
 const OUT = resolve('look/iphone')
@@ -20,6 +21,11 @@ simctl('boot', phone.udid)
 simctl('bootstatus', phone.udid, '-b')
 simctl('install', phone.udid, app)
 
+// The made-up files, where the Files app shows them under On My iPhone, for the part that loads a folder.
+const shown = simctl('get_app_container', phone.udid, 'com.apple.DocumentsApp', 'groups').split('\n').find(line => line.includes('FileProvider.LocalStorage'))?.split('\t')[1]
+if (shown) cpSync('web/test-data/Traces', join(shown, 'File Provider Storage', 'From a laptop'), { recursive: true })
+else console.log('The Files app has no folder for the made-up files')
+
 run('ruby', new URL('iphone/project.rb', import.meta.url).pathname, resolve('build'))
 const walked = spawnSync('xcodebuild', ['test', '-project', 'build/Look.xcodeproj', '-scheme', 'Look', '-destination', `id=${phone.udid}`, '-derivedDataPath', 'build/look', '-parallel-testing-enabled', 'NO'], {
   encoding: 'utf8', maxBuffer: 256e6, env: { ...process.env, TEST_RUNNER_LOOK: OUT, TEST_RUNNER_PARTS: parts.join(' ') },
@@ -30,11 +36,15 @@ else console.log(walked.stdout.slice(-6000), walked.stderr.slice(-3000))
 
 // What the page Check worked out, what the app said, and why it broke off, if it did.
 const own = join(simctl('get_app_container', phone.udid, APP, 'data').trim(), 'Documents')
-if (existsSync(join(own, 'check'))) cpSync(join(own, 'check'), join(OUT, 'check'), { recursive: true })
+let wrong = 0
+if (!parts.length || parts.includes('check')) {
+  if (existsSync(join(own, 'check'))) cpSync(join(own, 'check'), join(OUT, 'check'), { recursive: true })
+  wrong = compare(join(OUT, 'check'))
+}
 writeFileSync(join(OUT, 'app.log'), simctl('spawn', phone.udid, 'log', 'show', '--last', '40m', '--style', 'compact', '--predicate', 'process == "Traces" AND NOT (subsystem BEGINSWITH "com.apple.") AND messageType >= 1'))
 const reports = join(homedir(), 'Library/Logs/DiagnosticReports')
 for (const name of existsSync(reports) ? readdirSync(reports).filter(n => n.startsWith('Traces')) : []) {
   console.log('It broke off:', name)
   copyFileSync(join(reports, name), join(OUT, name))
 }
-process.exitCode = walked.status ?? 1
+process.exitCode = walked.status || wrong ? 1 : 0

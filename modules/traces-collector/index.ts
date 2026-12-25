@@ -17,9 +17,9 @@ declare class TracesCollector extends NativeModule<{ change: () => void }> {
   savePlaces(on: boolean): Promise<void>
   /** Saves where the phone is now, if places are saved at all. */
   savePlaceNow(): Promise<void>
-  /** Both in milliseconds, and so is `since`. */
+  /** Both in milliseconds. */
   readSteps(from: number, to: number): Promise<StepsOfDay[]>
-  /** A line for each photo with a place, as in a photos file. */
+  /** A line for each photo with a place, as in a photos file, of those that came to the phone since a moment, in milliseconds. */
   readPhotos(since: number): Promise<string[]>
   /** Only on Android. Writes a file for each day that is over, now and from now on by itself. */
   saveScreenTime?(): Promise<void>
