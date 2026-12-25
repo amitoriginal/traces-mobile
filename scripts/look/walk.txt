@@ -72,15 +72,6 @@ photo diary-2
 swipe down
 swipe down
 swipe down
-tap Search
-wait 1
-type madrid
-wait 2
-photo diary-search
-back
-back
-open diary
-wait 1
 tap Trips
 wait 1
 photo trips
@@ -101,6 +92,15 @@ swipe up
 photo trip-2
 back
 see Trips
+tap Days
+wait 1
+android: tap Search
+ios: tap Places, trips, notes
+wait 1
+type madrid
+wait 2
+photo diary-search
+see days
 
 == map
 open map
@@ -139,6 +139,7 @@ tap 1 year
 wait 1
 photo trends-year
 tap Show table
+wait 1
 photo trends-table
 tap Cities
 wait 1
@@ -177,7 +178,7 @@ wait 1
 photo data
 swipe up
 photo data-2
-tap Files
+tap Files, Load
 wait 1
 photo files
 back
@@ -333,7 +334,7 @@ open map
 wait 6
 tap Berlin:
 wait 1
-tap Name this area
+tap Rename
 wait 2
 photo naming-area
 type Summer town

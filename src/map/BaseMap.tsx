@@ -92,25 +92,28 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
   return (
     <Box style={StyleSheet.absoluteFill} onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
       {size && drawing.style && (
-        <Map
-          style={StyleSheet.absoluteFill}
-          // In a page that scrolls, a map of its own kind on Android would trail behind the page.
-          androidView={still ? 'texture' : 'surface'}
-          mapStyle={drawing.style}
-          dragPan={!still}
-          touchRotate={tilted}
-          touchPitch={tilted && !still}
-          attribution={false}
-          logo={false}
-          compass={false}
-          scaleBar={false}
-          onPress={({ nativeEvent: { point } }) => onPress?.([point[0], point[1]])}
-          onRegionIsChanging={event => seen(event, false)}
-          onRegionDidChange={event => seen(event, true)}
-        >
-          <Camera ref={camera} minZoom={FARTHEST} maxZoom={CLOSEST} initialViewState={start ? { center: start.center, zoom: start.zoom, pitch: start.pitch } : { center: [0, 25], zoom: FARTHEST }} />
-          {typeof children === 'function' ? children(drawing) : children}
-        </Map>
+        // Its own words are about the library and its compass. What someone can do here is in `over`.
+        <Box accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+          <Map
+            style={StyleSheet.absoluteFill}
+            // In a page that scrolls, a map of its own kind on Android would trail behind the page.
+            androidView={still ? 'texture' : 'surface'}
+            mapStyle={drawing.style}
+            dragPan={!still}
+            touchRotate={tilted}
+            touchPitch={tilted && !still}
+            attribution={false}
+            logo={false}
+            compass={false}
+            scaleBar={false}
+            onPress={({ nativeEvent: { point } }) => onPress?.([point[0], point[1]])}
+            onRegionIsChanging={event => seen(event, false)}
+            onRegionDidChange={event => seen(event, true)}
+          >
+            <Camera ref={camera} minZoom={FARTHEST} maxZoom={CLOSEST} initialViewState={start ? { center: start.center, zoom: start.zoom, pitch: start.pitch } : { center: [0, 25], zoom: FARTHEST }} />
+            {typeof children === 'function' ? children(drawing) : children}
+          </Map>
+        </Box>
       )}
       {over}
       {drawing.unavailable && <Box pointerEvents="box-none" style={[styles.notice, { bottom: covered.bottom + BUTTONS }]}><NoStreets onRetry={drawing.retry} /></Box>}

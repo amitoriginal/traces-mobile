@@ -141,14 +141,7 @@ function Circles({ bubbles, named, color, chosen, covered, seen, widths, nameHei
             // The iPhone knows which one was tapped. Android takes the first one that it finds there, which can lie below another.
             onPress={({ nativeEvent: { point } }) => (Platform.OS === 'ios' ? onChoose(b) : press([point[0], point[1]]))}
           >
-            <View
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={`${b.name}: ${b.shown}`}
-              accessibilityState={{ selected: isChosen }}
-              onAccessibilityTap={() => onChoose(b)}
-              style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}d9` }, isChosen && styles.chosen]}
-            />
+            <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}d9` }, isChosen && styles.chosen]} />
           </Marker>
         )
       })}
@@ -157,7 +150,7 @@ function Circles({ bubbles, named, color, chosen, covered, seen, widths, nameHei
         const width = widths[b.id]
         return (
           <Marker key={`name ${b.id}`} id={`name ${b.id}`} lngLat={at(b)} anchor="top-left" offset={place ? [Math.round(place.x), Math.round(place.y)] : [0, 0]} style={{ zIndex: bubbles.length + i }}>
-            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ opacity: place && width ? 1 : 0 }} onLayout={({ nativeEvent: { layout } }) => onWidth(b.id, Math.round(layout.width))}>
+            <View pointerEvents="none" style={{ opacity: place && width ? 1 : 0 }} onLayout={({ nativeEvent: { layout } }) => onWidth(b.id, Math.round(layout.width))}>
               <Text look="note" bold numberOfLines={1} style={styles.name}>{b.name}</Text>
             </View>
           </Marker>

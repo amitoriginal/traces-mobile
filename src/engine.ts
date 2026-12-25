@@ -21,3 +21,18 @@ export function rangeOf(format: Intl.DateTimeFormat, from: Date, to: Date): stri
 Intl.DateTimeFormat.prototype.formatRange = function (this: Intl.DateTimeFormat, from, to) {
   return rangeOf(this, new Date(from as Date), new Date(to as Date))
 }
+
+/** Rounds as every browser writes a number: a half goes up, and what counts is the number as it is written, such as 5.65. */
+export function roundHalfUp(value: number, digits: number): number {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e15) return value
+  const [number, power = '0'] = String(Math.abs(value)).split('e')
+  return Math.sign(value) * Number(`${Math.round(Number(`${number}e${Number(power) + digits}`))}e${-digits}`)
+}
+
+// On an iPhone, Hermes leaves this to Apple, and there a half goes to the even neighbor: 5.65 km were 5.6 there and 5.7 in the web app
+// and on Android. The rules write every number with a point through this one function.
+const write = Number.prototype.toLocaleString
+Number.prototype.toLocaleString = function (this: number, languages?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+  const digits = options?.maximumFractionDigits
+  return write.call(digits === undefined ? this : roundHalfUp(Number(this), digits), languages, options)
+}

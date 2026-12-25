@@ -37,4 +37,5 @@ mean seen there, and nothing was tried on a real phone yet. Looked up on 25 Dece
 | Fact | What it means here | Source | Tried |
 |---|---|---|---|
 | The engine of the app, Hermes, knows less than a browser | Of everything that the rules use, only `formatRange` was missing. `src/engine.ts` stands in | Hermes, compared line by line | simulator and emulator |
+| On an iPhone, Hermes lets Apple write numbers, and there a half goes to the even neighbor | 5.65 km would read 5.6 there and 5.7 in the web app. `src/engine.ts` rounds first | Found by the page Check on 26 December 2026 | simulator |
 | Expo Go only has Expo's own native parts | Traces needs a build of its own, because of the map and the collecting | [Expo](https://docs.expo.dev/develop/development-builds/introduction/) | |

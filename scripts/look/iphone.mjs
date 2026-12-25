@@ -1,7 +1,7 @@
 // node scripts/look/iphone.mjs <Traces.app> [part …]   Follows walk.txt in an iPhone simulator, and photographs each screen into
 // look/iphone. It needs a Mac, so .github/workflows/iphone.yml runs it.
-import { execFileSync, spawnSync } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { compare } from './compare.mjs'
@@ -27,24 +27,42 @@ if (shown) cpSync('web/test-data/Traces', join(shown, 'File Provider Storage', '
 else console.log('The Files app has no folder for the made-up files')
 
 run('ruby', new URL('iphone/project.rb', import.meta.url).pathname, resolve('build'))
-const walked = spawnSync('xcodebuild', ['test', '-project', 'build/Look.xcodeproj', '-scheme', 'Look', '-destination', `id=${phone.udid}`, '-derivedDataPath', 'build/look', '-parallel-testing-enabled', 'NO'], {
-  encoding: 'utf8', maxBuffer: 256e6, env: { ...process.env, TEST_RUNNER_LOOK: OUT, TEST_RUNNER_PARTS: parts.join(' ') },
-})
-writeFileSync(join(OUT, 'xcodebuild.log'), walked.stdout + walked.stderr)
-if (existsSync(join(OUT, 'walk.log'))) console.log(run('cat', join(OUT, 'walk.log')))
-else console.log(walked.stdout.slice(-6000), walked.stderr.slice(-3000))
-
-// What the page Check worked out, what the app said, and why it broke off, if it did.
-const own = join(simctl('get_app_container', phone.udid, APP, 'data').trim(), 'Documents')
-let wrong = 0
-if (!parts.length || parts.includes('check')) {
-  if (existsSync(join(own, 'check'))) cpSync(join(own, 'check'), join(OUT, 'check'), { recursive: true })
-  wrong = compare(join(OUT, 'check'))
+/** What the page Check worked out lies with the app and would go with it. */
+const keepCheck = () => {
+  const check = join(simctl('get_app_container', phone.udid, APP, 'data').trim(), 'Documents', 'check')
+  if (existsSync(check)) cpSync(check, join(OUT, 'check'), { recursive: true })
 }
+// What the walk asks for, because only the Mac can do it to a simulator.
+const doings = {
+  fresh: () => { keepCheck(); simctl('uninstall', phone.udid, APP); simctl('install', phone.udid, app) },
+  dark: () => simctl('ui', phone.udid, 'appearance', 'dark'),
+  light: () => simctl('ui', phone.udid, 'appearance', 'light'),
+}
+const asked = join(OUT, 'ask.txt')
+const helping = setInterval(() => {
+  if (!existsSync(asked)) return
+  try { doings[readFileSync(asked, 'utf8').trim()]?.() } catch (error) { console.log(error.message) }
+  rmSync(asked, { force: true })
+}, 300)
+const walked = await new Promise(done => {
+  const xcodebuild = spawn('xcodebuild', ['test', '-project', 'build/Look.xcodeproj', '-scheme', 'Look', '-destination', `id=${phone.udid}`, '-derivedDataPath', 'build/look', '-parallel-testing-enabled', 'NO'], {
+    env: { ...process.env, TEST_RUNNER_LOOK: OUT, TEST_RUNNER_PARTS: parts.join(' ') },
+  })
+  const said = createWriteStream(join(OUT, 'xcodebuild.log'))
+  xcodebuild.stdout.pipe(said, { end: false })
+  xcodebuild.stderr.pipe(said, { end: false })
+  xcodebuild.on('close', code => said.end(() => done(code)))
+})
+clearInterval(helping)
+console.log(readFileSync(join(OUT, existsSync(join(OUT, 'walk.log')) ? 'walk.log' : 'xcodebuild.log'), 'utf8').slice(-12000))
+
+keepCheck()
+const wrong = !parts.length || parts.includes('check') ? compare(join(OUT, 'check')) : 0
+// What the app said, and why it broke off, if it did.
 writeFileSync(join(OUT, 'app.log'), simctl('spawn', phone.udid, 'log', 'show', '--last', '40m', '--style', 'compact', '--predicate', 'process == "Traces" AND NOT (subsystem BEGINSWITH "com.apple.") AND messageType >= 1'))
 const reports = join(homedir(), 'Library/Logs/DiagnosticReports')
 for (const name of existsSync(reports) ? readdirSync(reports).filter(n => n.startsWith('Traces')) : []) {
   console.log('It broke off:', name)
   copyFileSync(join(reports, name), join(OUT, name))
 }
-process.exitCode = walked.status || wrong ? 1 : 0
+process.exitCode = walked || wrong ? 1 : 0

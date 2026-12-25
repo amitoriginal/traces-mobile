@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { TOUCH } from '../ui/theme'
 import type { Seen } from './BaseMap'
 import { projector, type Position } from './camera'
@@ -13,11 +13,12 @@ interface Spot extends Position {
 }
 
 /**
- * What stands on the map, once more and unseen, for whoever uses a screen reader, a switch or their voice. On Android, the library
- * tells the phone no size for it, so nothing would be found there. A finger goes through to the map.
+ * What stands on the map, once more and unseen, for whoever uses a screen reader, a switch or their voice. The library tells an iPhone only
+ * how many things stand there, and Android not even that. So the map itself is hidden from them, and this is there instead. A finger
+ * goes through to the map.
  */
 export function Reachable({ seen, spots }: { seen?: Seen; spots: Spot[] }) {
-  if (Platform.OS !== 'android' || !seen) return null
+  if (!seen) return null
   const project = projector(seen.view, seen.size)
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -34,6 +35,7 @@ export function Reachable({ seen, spots }: { seen?: Seen; spots: Spot[] }) {
             accessibilityState={{ selected }}
             accessibilityActions={onPress && [{ name: 'activate' }]}
             onAccessibilityAction={onPress}
+            onAccessibilityTap={onPress}
             style={[styles.spot, { left: x - side / 2, top: y - side / 2, width: side, height: side }]}
           />
         )

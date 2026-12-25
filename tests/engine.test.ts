@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { rangeOf } from '../src/engine'
+import { rangeOf, roundHalfUp } from '../src/engine'
 
 const at = (day: string) => new Date(`${day}T00:00:00Z`)
 const range = (language: string, from: string, to: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) =>
@@ -30,4 +30,19 @@ it('writes the same words and numbers as an engine that can write ranges', () =>
       expect(words(rangeOf(format, at(from), at(to))), `${language} ${from}`).toBe(words(format.formatRange(at(from), at(to))))
     }
   }
+})
+
+it('writes a half as every browser does, also where the phone would round it to the even neighbor', () => {
+  // Node can round like an iPhone does, so this is what an iPhone makes of a number, with and without the help.
+  const onIphone = (n: number) => new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1, roundingMode: 'halfEven' }).format(n)
+  const inBrowser = (n: number) => new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n)
+  expect([onIphone(5.65), inBrowser(5.65)]).toEqual(['5.6', '5.7'])
+  for (let i = -3000; i <= 3000; i++) expect(onIphone(roundHalfUp(i / 100, 1)), String(i / 100)).toBe(inBrowser(i / 100))
+  for (const n of [0, 1e-7, 0.05, 1234.25, 99999.95, 1e15, 1e21]) expect(onIphone(roundHalfUp(n, 1)), String(n)).toBe(inBrowser(n))
+  expect(roundHalfUp(Number.NaN, 1)).toBeNaN()
+})
+
+it('still writes numbers in the way of the phone', () => {
+  expect((12345.65).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })).toBe('12,345.7')
+  expect((12345).toLocaleString('de')).toBe('12.345')
 })

@@ -34,7 +34,7 @@ function Table({ table: { head, rows } }: { table: TableData }) {
 export function ChartCard({ title, table, note, children }: { title: string; table?: TableData; note?: ReactNode; children: ReactNode }) {
   const [asTable, setAsTable] = useState(false)
   return (
-    <Card title={title} note={note} action={table && <SmallButton title={asTable ? 'Show chart' : 'Show table'} label={`${asTable ? 'Show the chart' : 'Show a table'}: ${title}`} onPress={() => setAsTable(!asTable)} />}>
+    <Card title={title} note={note} action={table && <SmallButton title={asTable ? 'Show chart' : 'Show table'} label={`${asTable ? 'Show chart' : 'Show table'}: ${title}`} onPress={() => setAsTable(!asTable)} />}>
       {asTable && table ? <Table table={table} /> : children}
     </Card>
   )

@@ -47,7 +47,12 @@ final class Look: XCTestCase {
 
   private func follow(_ step: String, _ value: String) {
     switch step {
-    case "fresh", "start":
+    case "fresh":
+      app.terminate()
+      ask("fresh")
+      app.launch()
+      pause(4)
+    case "start":
       app.launch()
       pause(4)
     case "open":
@@ -88,7 +93,7 @@ final class Look: XCTestCase {
     case "allow":
       allow()
     case "dark", "light":
-      XCUIDevice.shared.appearance = step == "dark" ? .dark : .light
+      ask(step)
       pause(1)
     case "text":
       // The app has to start again for it.
@@ -98,6 +103,13 @@ final class Look: XCTestCase {
     default:
       XCTFail("No step like this: \(step)")
     }
+  }
+
+  /// Some things only the Mac can do to a simulator. It looks for this file and takes it away once that is done.
+  private func ask(_ what: String) {
+    let file = folder.appendingPathComponent("ask.txt")
+    try? what.write(to: file, atomically: true, encoding: .utf8)
+    for _ in 0..<60 where FileManager.default.fileExists(atPath: file.path) { pause(0.5) }
   }
 
   private func pause(_ seconds: Double) {

@@ -16,7 +16,7 @@ export function HeaderMenu({ label, shown, value, groups, onChange }: { label: s
   if (Platform.OS === 'ios') {
     return (
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu title={shown} accessibilityLabel={`${label}, ${shown}`}>
+        <Stack.Toolbar.Menu title={label} accessibilityLabel={`${label}, ${shown}`}>
           <Stack.Toolbar.Label>{shown}</Stack.Toolbar.Label>
           {groups.map(({ title, options }) => {
             const actions = options.map(({ key, name }) => <Stack.Toolbar.MenuAction key={key} isOn={key === value} onPress={() => onChange(key)}>{name}</Stack.Toolbar.MenuAction>)

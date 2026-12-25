@@ -158,11 +158,11 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
         <Layer id="photos-dot" afterId="walked-line" type="circle" paint={{ 'circle-color': theme.data.photos, 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 }} />
       </GeoJSONSource>
       {here && <Marker id="now" lngLat={at(here)} style={{ zIndex: 0 }}><View style={[styles.now, { borderColor: theme.data.places }]} /></Marker>}
-      {signs.map(({ i, place, others, isOpen, label, onPress }) => {
+      {signs.map(({ i, place, others, isOpen, onPress }) => {
         const toLeft = drawn?.boxes[i]?.toLeft ?? false
         return (
           <Marker key={keyOf(i)} id={keyOf(i)} lngLat={at(place)} anchor={toLeft ? 'right' : 'left'} offset={[toLeft ? DOT / 2 : -DOT / 2, 0]} style={{ zIndex: i + 1 }} onPress={onPress}>
-            <View accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: isOpen }} onAccessibilityTap={onPress} style={[styles.stop, toLeft && styles.toLeft]}>
+            <View style={[styles.stop, toLeft && styles.toLeft]}>
               <View
                 style={[styles.stop, toLeft && styles.toLeft]}
                 onLayout={({ nativeEvent: { layout } }) => {
