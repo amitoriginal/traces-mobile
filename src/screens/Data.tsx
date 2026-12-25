@@ -6,8 +6,9 @@ import type { DayKey } from '@web/data/types'
 import { counted, formatMoment, listed } from '@web/ui/format'
 import type { LoadResult } from '@web/data/db'
 import type { Source } from '../../modules/traces-collector'
-import { loadFolder, loading, progress, SOURCES, sources, turnOff, turnOn } from '../collect/collect'
+import { loadFolder, loading, placesSince, progress, SOURCES, sources, turnOff, turnOn } from '../collect/collect'
 import { quietDays } from '../collect/quiet'
+import { useLiveQuery } from '../storage/live'
 import { useStore } from '../store'
 import { useTraces } from '../traces'
 import { Icon } from '../ui/Icon'
@@ -55,7 +56,8 @@ function SourceRow({ source }: { source: Source }) {
         : data.points.findLast(p => (p.source === 'photo') === (source === 'photos') && p.day <= today)?.day
   const on = state?.on ?? false
   const access = state?.access
-  const quiet = useMemo(() => (source === 'places' && on && !data.isSample ? quietDays(data.points, today, Platform.OS === 'ios') : undefined), [source, on, data, today])
+  const since = useLiveQuery(placesSince, [])
+  const quiet = useMemo(() => (source === 'places' && on ? quietDays(data.isSample ? [] : data.points, today, since, Platform.OS === 'ios') : undefined), [source, on, data, today, since])
   // What stands in the way, and the button that leads on from there.
   const missing = access === 'unavailable' ? { text: `This phone has no ${source === 'steps' ? HEALTH : name}.` }
     : !on ? undefined

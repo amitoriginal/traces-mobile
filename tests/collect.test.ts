@@ -2,9 +2,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { toDayKey } from '@web/data/dates'
 import { db, nameSpot, readNames, readStored, writeNote } from '@web/data/db'
 import { parseBackup, toBackupText } from '@web/data/entries'
-import { forgetEverything, keepTakingIn, loadFolder, loading, saveCopy, sources, takeIn, turnOff, turnOn } from '../src/collect/collect'
+import { forgetEverything, keepTakingIn, loadFolder, loading, placesSince, saveCopy, sources, takeIn, turnOff, turnOn } from '../src/collect/collect'
 import { phone } from './collector'
 import { Directory } from './files'
 import { AppState, Platform } from './phone'
@@ -49,6 +50,23 @@ it('saves nothing before someone turns it on, and nothing after they turn it off
   await takeIn()
   expect([[...phone.on], phone.placesSaved]).toEqual([[], 1])
   expect(sources.get().places).toMatchObject({ on: false })
+})
+
+it('remembers since when places are on, also on a new iPhone that only got the switches back', async () => {
+  const today = toDayKey(new Date())
+  expect(await placesSince()).toBeUndefined()
+  await turnOn('places')
+  expect(await placesSince()).toBe(today)
+  // Allowing more later on is no new beginning.
+  await db.meta.put({ key: 'places since', value: '2026-10-01' })
+  await turnOn('places')
+  expect(await placesSince()).toBe('2026-10-01')
+  await turnOff('places')
+  await turnOn('places')
+  expect(await placesSince()).toBe(today)
+  await db.meta.delete('places since')
+  await takeIn()
+  expect(await placesSince()).toBe(today)
 })
 
 it('shows as on what was turned on while a round of taking in went on', async () => {

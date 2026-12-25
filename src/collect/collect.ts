@@ -15,7 +15,7 @@ const DAY = 86_400_000
 const PHOTOS_FILE = 'photos-this-phone.txt'
 const BACKUP_FILE = 'backup.json'
 /** What this file remembers next to the web app's own notes. It goes with everything else. */
-const NOTES = { steps: 'steps read', photos: 'photos read', backups: 'backups met' }
+const NOTES = { steps: 'steps read', photos: 'photos read', backups: 'backups met', since: 'places since' }
 
 /** In one go of its own, so it isn't lost along with something else that is stored at the same time and fails. */
 const remember = (key: string, value: string) => db.transaction('rw', db.meta, () => db.meta.put({ key, value }))
@@ -32,6 +32,9 @@ export async function lookUp() {
     set(source, { ...sources.get()[source], on: collector.isOn(source), access })
   }))
 }
+
+/** The day on which places were turned on, to know later which days are missing. */
+export const placesSince = async () => (await db.meta.get(NOTES.since))?.value
 
 const allows = (access: Access) => access === 'granted' || access === 'partly'
 
@@ -119,6 +122,8 @@ async function attempt(what: Source | 'files' | 'names', work: () => Promise<unk
 
 async function round() {
   await lookUp()
+  // On a new iPhone the switches come back with its backup, and the storage doesn't.
+  if (collector.isOn('places') && !await placesSince()) await remember(NOTES.since, toDayKey(new Date()))
   const now = sources.get()
   const can = (source: Source) => now[source]?.on && allows(now[source].access)
   // A phone can look for its position for many seconds. What is there already is on the screen by then.
@@ -158,6 +163,8 @@ export function takeIn(): Promise<void> {
 /** Asks for permission and begins to save. Where the phone says no, the Data tab tells how to change that. */
 export async function turnOn(source: Source) {
   await collector.ask(source)
+  // Whoever only allows more now has them on already.
+  if (source === 'places' && !collector.isOn(source)) await remember(NOTES.since, toDayKey(new Date()))
   await collector.turn(source, true)
   await lookUp()
   await takeIn()
