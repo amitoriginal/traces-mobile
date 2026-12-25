@@ -81,16 +81,17 @@ export function DayMap({ ref, story, minute, first, covered, still, fine = false
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const
   return (
     <BaseMap ref={ref} places={route} closest={DAY_CLOSEST} covered={covered} still={still} onSeen={setSeen}>
+      {/* Each layer names the one below it. Without that, Android mixes them up when the streets are switched on or off. */}
       <GeoJSONSource id="route" data={line(route)}>
         <Layer id="route-line" type="line" paint={{ 'line-color': theme.data.axis, 'line-width': fine ? 2 : 3 }} layout={round} />
       </GeoJSONSource>
       <GeoJSONSource id="walked" data={line(route.filter(p => p.minute <= minute))}>
         {/* A light edge keeps the route readable on top of colored streets. */}
-        <Layer id="walked-edge" type="line" paint={{ 'line-color': '#ffffff', 'line-width': fine ? 5 : 8 }} layout={round} />
-        <Layer id="walked-line" type="line" paint={{ 'line-color': theme.data.places, 'line-width': fine ? 2.5 : 5 }} layout={round} />
+        <Layer id="walked-edge" afterId="route-line" type="line" paint={{ 'line-color': '#ffffff', 'line-width': fine ? 5 : 8 }} layout={round} />
+        <Layer id="walked-line" afterId="walked-edge" type="line" paint={{ 'line-color': theme.data.places, 'line-width': fine ? 2.5 : 5 }} layout={round} />
       </GeoJSONSource>
       <GeoJSONSource id="photos" data={points(route.filter(p => p.photo))}>
-        <Layer id="photos-dot" type="circle" paint={{ 'circle-color': theme.data.photos, 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 }} />
+        <Layer id="photos-dot" afterId="walked-line" type="circle" paint={{ 'circle-color': theme.data.photos, 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 }} />
       </GeoJSONSource>
       {here && <Marker id="now" lngLat={at(here)}><View style={[styles.now, { borderColor: theme.data.places }]} /></Marker>}
       {places.map((place, i) => {

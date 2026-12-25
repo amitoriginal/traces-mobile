@@ -1,5 +1,6 @@
-import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite'
+import type { SQLiteDatabase } from 'expo-sqlite'
 import { forgetWritten, inOneGo, noteRead, noteWritten } from './changes'
+import { openStorage } from './open'
 
 /**
  * Stands in for Dexie, the library with which the web app keeps its data in a browser. `web/src/data/db.ts` was written for
@@ -159,8 +160,7 @@ export default class Dexie {
   private last: Promise<unknown> = Promise.resolve()
 
   constructor(name: string, _options?: object) {
-    this.file = openDatabaseSync(`${name}.db`)
-    this.file.execSync('PRAGMA journal_mode = WAL')
+    this.file = openStorage(name)
   }
 
   /** This app had no version before, so all of them are the same storage, made step by step. */

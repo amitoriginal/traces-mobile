@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["TracesCollectorModule"],
+    "appDelegateSubscribers": ["TracesCollectorAppDelegate"]
+  },
+  "android": {
+    "modules": ["io.github.amitoriginal.traces.collector.TracesCollectorModule"]
+  }
+}

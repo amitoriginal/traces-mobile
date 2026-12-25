@@ -1,5 +1,5 @@
-import Storage from 'expo-sqlite/kv-store'
 import { useSyncExternalStore } from 'react'
+import { openStorage } from './storage/open'
 
 /**
  * What someone chose to look at, such as a period. It holds no loaded data, and with none of it the app simply starts from the
@@ -17,14 +17,25 @@ const ALLOWED: { [K in keyof Remembered]: readonly Remembered[K][] } = {
   welcomed: [true, false], trends: ['', '30', '90', '365', 'all'], part: ['overview', 'cities', 'movement', 'screen'],
 }
 
+/** Apart from the data, because it is read at once, while the first screen is drawn. */
+let storage: ReturnType<typeof openStorage> | undefined
+const opened = () => {
+  if (!storage) {
+    storage = openStorage('remembered')
+    storage.execSync('CREATE TABLE IF NOT EXISTS remembered (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) WITHOUT ROWID')
+  }
+  return storage
+}
+
 const listeners = new Set<() => void>()
 const cache: Partial<Remembered> = {}
 
 function recall<K extends keyof Remembered>(name: K): Remembered[K] {
-  if (name in cache) return cache[name]!
+  const known = cache[name]
+  if (known !== undefined) return known
   let value = FIRST[name]
   try {
-    const saved: unknown = JSON.parse(Storage.getItemSync(name) ?? 'null')
+    const saved: unknown = JSON.parse(opened().getFirstSync<{ value: string }>('SELECT value FROM remembered WHERE name = ?', name)?.value ?? 'null')
     // It can be from an older version, so it is checked before it is used.
     value = ALLOWED[name].find(v => v === saved) ?? value
   } catch (error) {
@@ -39,7 +50,7 @@ export function useRemembered<K extends keyof Remembered>(name: K): [Remembered[
   const remember = (next: Remembered[K]) => {
     cache[name] = next
     try {
-      Storage.setItemSync(name, JSON.stringify(next))
+      opened().runSync('INSERT INTO remembered (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value', name, JSON.stringify(next))
     } catch (error) {
       console.warn('What is looked at could not be remembered', error)
     }

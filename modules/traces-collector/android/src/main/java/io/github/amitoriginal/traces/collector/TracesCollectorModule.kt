@@ -1,0 +1,82 @@
+package io.github.amitoriginal.traces.collector
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import expo.modules.interfaces.permissions.PermissionsStatus
+import expo.modules.kotlin.activityresult.AppContextActivityResultLauncher
+import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Coroutine
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.Instant
+import kotlin.coroutines.resume
+
+class TracesCollectorModule : Module() {
+  private val context: Context get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+  private lateinit var stepsQuestion: AppContextActivityResultLauncher<String, Unit>
+
+  /** Shows Android's own question and waits until it is answered. Gives false when Android no longer shows it. */
+  private suspend fun question(vararg permissions: String): Boolean = suspendCancellableCoroutine { answer ->
+    val manager = appContext.permissions ?: return@suspendCancellableCoroutine answer.resume(false)
+    manager.askForPermissions({ given -> answer.resume(given.values.any { it.status == PermissionsStatus.GRANTED || it.canAskAgain }) }, *permissions)
+  }
+
+  private fun open(intent: Intent) = context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  private fun openSettings() = open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+
+  override fun definition() = ModuleDefinition {
+    Name("TracesCollector")
+    Events("change")
+    Constant("folder") { Uri.fromFile(SavedFiles.folder(context)).toString() }
+    // Nothing of this app is in Android's backup, see `allowBackup` in app.json.
+    Constant("storage") { File(context.filesDir, "Storage").apply { mkdirs() }.path }
+
+    RegisterActivityContracts { stepsQuestion = registerForActivityResult(AskForSteps()) }
+
+    // `partly`: places only while the app is open, or only some of the photos.
+    AsyncFunction("access") Coroutine { source: String ->
+      when (source) {
+        "places" -> if (Places.mayAlways(context)) "granted" else if (Places.mayWhileOpen(context)) "partly" else "unasked"
+        "photos" -> Photos.access(context)
+        "steps" -> Steps.access(context)
+        "screen" -> if (ScreenTime.isAllowed(context)) "granted" else "unasked"
+        else -> "unavailable"
+      }
+    }
+
+    AsyncFunction("ask") Coroutine { source: String ->
+      when (source) {
+        // Android asks in two steps: first for the time while the app is open, and only then for always.
+        "places" -> when {
+          !Places.mayWhileOpen(context) -> if (!question(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) openSettings()
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Places.mayAlways(context) -> if (!question(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) openSettings()
+        }
+        "photos" -> if (!question(*Photos.permissions)) openSettings()
+        "steps" -> if (Steps.isAvailable(context)) stepsQuestion.launch("")
+        // There is no question for this one, only a list of apps in the settings of the phone.
+        "screen" -> open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+      }
+    }
+
+    Function("isSavingPlaces") { Places.isOn(context) }
+    AsyncFunction("savePlaces") { on: Boolean -> if (on) Places.start(context) else Places.stop(context) }
+    AsyncFunction("savePlaceNow") Coroutine { -> Places.saveNow(context) }
+
+    AsyncFunction("readSteps") Coroutine { from: Double, to: Double -> Steps.read(context, Instant.ofEpochMilli(from.toLong()), Instant.ofEpochMilli(to.toLong())) }
+    AsyncFunction("readPhotos") Coroutine { since: Double -> withContext(Dispatchers.IO) { Photos.read(context, since.toLong()) } }
+
+    // Writes the days that are over, now and from now on by itself. The app reads them with the other files.
+    AsyncFunction("saveScreenTime") Coroutine { ->
+      withContext(Dispatchers.IO) { ScreenTime.save(context) }
+      ScreenTime.start(context)
+    }
+  }
+}

@@ -30,3 +30,6 @@ CLAUDE.local.md
 # Real data must never be published. The made-up files are in web/test-data.
 /Traces
 /Old photos
+
+# Pictures from walks through the app
+look/

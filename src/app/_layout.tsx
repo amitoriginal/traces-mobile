@@ -1,12 +1,16 @@
 import { NativeTabs } from 'expo-router/native-tabs'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
+import { useEffect } from 'react'
+import { keepTakingIn } from '../collect/collect'
 import { TracesProvider } from '../traces'
+import { Welcome } from '../ui/Welcome'
 
 // The picture stays until there is something to see, so no empty screen flashes up.
 void SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
+  useEffect(keepTakingIn, [])
   return (
     <TracesProvider onReady={SplashScreen.hide}>
       <StatusBar style="auto" />
@@ -32,6 +36,7 @@ export default function RootLayout() {
           <NativeTabs.Trigger.Label>Data</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
+      <Welcome />
     </TracesProvider>
   )
 }

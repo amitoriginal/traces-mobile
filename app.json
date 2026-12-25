@@ -16,6 +16,17 @@
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Traces saves where you are while the app is open. It stays on this iPhone.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Traces saves where you arrive and when you leave, also while the app is closed. It stays on this iPhone.",
+        "NSHealthShareUsageDescription": "Traces reads your steps, distance and floors to show them with your days. They stay on this iPhone.",
+        "NSPhotoLibraryUsageDescription": "Traces reads only when and where your photos were taken, to show that on the map. No picture is opened or copied.",
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       }
     },
     "android": {
@@ -29,7 +40,6 @@
       },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.VIBRATE"
       ]
@@ -50,11 +60,24 @@
             "backgroundColor": "#08080a"
           }
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "inlineModules": {
+        "watchedDirectories": [
+          "app-intents"
+        ]
+      }
     }
   }
 }

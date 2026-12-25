@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StyleSheet, View, type ScrollViewInstance } from 'react-native'
 import { DAY_MINUTES, formatClock, formatDay } from '@web/data/dates'
 import { markDay, nameSpot, nameTrip, writeNote } from '@web/data/db'
 import { kindBeside, MARK_NAMES, MARKS } from '@web/data/entries'
@@ -13,21 +12,18 @@ import { formatCount, formatDuration, formatKm, formatTripDays } from '@web/ui/f
 import type { MapHandle } from '../map/BaseMap'
 import type { Position } from '../map/camera'
 import { DAY_CLOSEST, DayMap } from '../map/DayMap'
-import { MapButton, StreetsQuestion, TiltButton } from '../map/MapParts'
 import { useTraces } from '../traces'
 import { Arrow, Calendar } from '../ui/Calendar'
 import { Starred } from '../ui/DayRow'
 import { NameForm, NoteForm } from '../ui/forms'
-import { Icon } from '../ui/Icon'
+import { MapPage } from '../ui/MapPage'
 import { OnThisDay } from '../ui/OnThisDay'
-import { cardsBelow } from '../ui/Page'
 import { Card, Facts, SmallButton } from '../ui/parts'
 import { Pick } from '../ui/Pick'
 import { Press } from '../ui/Press'
 import { Replay, useReplay } from '../ui/Replay'
 import { SampleNotice } from '../ui/SampleNotice'
 import { Sheet } from '../ui/Sheet'
-import { Stage } from '../ui/Stage'
 import { Stepper } from '../ui/Stepper'
 import { Text } from '../ui/Text'
 import { useTheme, type Theme } from '../ui/theme'
@@ -166,9 +162,7 @@ function StoryRow({ entry, isLast, later, onChoose, naming, onName, canName }: {
  */
 export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKey; isNewest?: boolean; onDay: (day: DayKey) => void; onBack?: () => void }) {
   const { model, today } = useTraces()
-  const theme = useTheme()
   const router = useRouter()
-  const insets = useSafeAreaInsets()
   const { data, spots, spotOf, daysWithData } = model
   const story = useMemo(() => tellDay(data, day, spots, spotOf), [data, day, spots, spotOf])
   const replay = useReplay(DAY_MINUTES, PLAY_STEP)
@@ -200,22 +194,15 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
   const hasMap = story.route.length > 0
   const openDay = (to: DayKey) => router.push({ pathname: '/day/[day]', params: { day: to } })
 
-  const controls = (
-    <>
-      <View style={styles.controls}>
-        {onBack && <MapButton label="Back" onPress={onBack}><Icon name="back" size={20} color={theme.ink} /></MapButton>}
-        <Stepper
-          title={formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-          label={formatDay(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          hint="Opens a calendar"
-          onPress={() => setChoosing(true)}
-          before={<Arrow to="left" label="Earlier day" isEnd={!before} onPress={() => onDay(before!)} />}
-          after={<Arrow to="right" label="Later day" isEnd={!after} onPress={() => onDay(after!)} />}
-        />
-        {hasMap && <TiltButton />}
-      </View>
-      {hasMap && <StreetsQuestion />}
-    </>
+  const title = (
+    <Stepper
+      title={formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+      label={formatDay(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+      hint="Opens a calendar"
+      onPress={() => setChoosing(true)}
+      before={<Arrow to="left" label="Earlier day" isEnd={!before} onPress={() => onDay(before!)} />}
+      after={<Arrow to="right" label="Later day" isEnd={!after} onPress={() => onDay(after!)} />}
+    />
   )
   const panel = (
     <>
@@ -227,48 +214,43 @@ export function DayScreen({ day, isNewest = false, onDay, onBack }: { day: DayKe
   )
 
   return (
-    <ScrollView ref={page} contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" style={{ backgroundColor: theme.page }} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-      {hasMap
-        ? <Stage map={covered => <DayMap ref={map} story={story} minute={minute} first={first} covered={covered} still />} top={controls} panel={panel} />
-        : <View style={[cardsBelow, { paddingTop: insets.top + 8 }]}>{controls}<Card>{panel}</Card></View>}
-      <View style={cardsBelow}>
-        <SampleNotice />
-        {isNewest && <OnThisDay key={`memories of ${today}`} model={model} date={today} onDay={openDay} />}
-        <DayFacts story={story} />
-        <Different specials={specials} />
-        <DayNotes key={`notes of ${day}`} day={day} />
-        {story.entries.length > 0 && (
-          <Card title="What happened" action={story.entries.some(e => e.hours) && <SmallButton title={eachHour ? 'Show less' : 'Show each hour'} onPress={() => setEachHour(!eachHour)} />}>
-            <View>
-              {entries.map((e, i) => (
-                <StoryRow
-                  key={e.id}
-                  entry={e}
-                  isLast={i === entries.length - 1}
-                  later={e.minute > minute}
-                  // Once for each place, where it comes up first. The same button under every visit would only repeat itself.
-                  canName={e.kind === 'stop' && !data.isSample && entries.find(o => o.kind === 'stop' && o.spot?.id === e.spot?.id) === e}
-                  naming={naming?.row === e.id && naming.spot === e.spot?.id}
-                  onName={open => setNaming(open && e.spot ? { row: e.id, spot: e.spot.id } : undefined)}
-                  onChoose={() => {
-                    replay.moveTo(e.minute)
-                    page.current?.scrollTo({ y: 0 })
-                    if (!e.at) return
-                    setFirst(e.at)
-                    map.current?.flyTo(e.at, DAY_CLOSEST + 0.5)
-                  }}
-                />
-              ))}
-            </View>
-          </Card>
-        )}
-        {!story.hourly && story.topApps.length > 0 && <Card title="Most used apps"><Text look="small">{story.topApps.map(a => `${a.app} ${formatDuration(a.seconds)}`).join(', ')}</Text></Card>}
-        {!isNewest && <OnThisDay key={`memories of ${day}`} model={model} date={day} withOrdinary onDay={openDay} />}
-      </View>
+    <MapPage ref={page} map={hasMap ? covered => <DayMap ref={map} story={story} minute={minute} first={first} covered={covered} still /> : undefined} title={title} panel={panel} onBack={onBack}>
+      <SampleNotice />
+      {isNewest && <OnThisDay key={`memories of ${today}`} model={model} date={today} onDay={openDay} />}
+      <DayFacts story={story} />
+      <Different specials={specials} />
+      <DayNotes key={`notes of ${day}`} day={day} />
+      {story.entries.length > 0 && (
+        <Card title="What happened" action={story.entries.some(e => e.hours) && <SmallButton title={eachHour ? 'Show less' : 'Show each hour'} onPress={() => setEachHour(!eachHour)} />}>
+          <View>
+            {entries.map((e, i) => (
+              <StoryRow
+                key={e.id}
+                entry={e}
+                isLast={i === entries.length - 1}
+                later={e.minute > minute}
+                // Once for each place, where it comes up first. The same button under every visit would only repeat itself.
+                canName={e.kind === 'stop' && !data.isSample && entries.find(o => o.kind === 'stop' && o.spot?.id === e.spot?.id) === e}
+                naming={naming?.row === e.id && naming.spot === e.spot?.id}
+                onName={open => setNaming(open && e.spot ? { row: e.id, spot: e.spot.id } : undefined)}
+                onChoose={() => {
+                  replay.moveTo(e.minute)
+                  page.current?.scrollTo({ y: 0 })
+                  if (!e.at) return
+                  setFirst(e.at)
+                  map.current?.flyTo(e.at, DAY_CLOSEST + 0.5)
+                }}
+              />
+            ))}
+          </View>
+        </Card>
+      )}
+      {!story.hourly && story.topApps.length > 0 && <Card title="Most used apps"><Text look="small">{story.topApps.map(a => `${a.app} ${formatDuration(a.seconds)}`).join(', ')}</Text></Card>}
+      {!isNewest && <OnThisDay key={`memories of ${day}`} model={model} date={day} withOrdinary onDay={openDay} />}
       <Sheet isOpen={choosing} onClose={() => setChoosing(false)}>
         <Calendar key={day} day={day} today={today} days={daysWithData} withMap={withMap} onPick={d => { setChoosing(false); onDay(d) }} />
       </Sheet>
-    </ScrollView>
+    </MapPage>
   )
 }
 
@@ -276,7 +258,6 @@ const styles = StyleSheet.create({
   start: { alignSelf: 'flex-start' },
   shrink: { flexShrink: 1 },
   between: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lanes: { gap: 6 },
   lane: { flexDirection: 'row', alignItems: 'center' },
   laneName: { width: 62 },

@@ -9,8 +9,8 @@ export interface View { center: [lon: number, lat: number]; zoom: number; bearin
 const WORLD = 512
 /** The map library looks at the ground from 1.5 heights of the map above it. */
 const DISTANCE = 1.5
-/** How far a map zooms. The first is low enough to fit the whole world on a phone. */
-export const FARTHEST = -0.6
+/** How far a map zooms. The library knows nothing farther than 0, where the world is a little wider than a phone. */
+export const FARTHEST = 0
 export const CLOSEST = 18
 /** Free space around the places, when the map moves to show them. */
 export const EDGE = 44

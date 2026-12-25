@@ -1,0 +1,78 @@
+import CoreLocation
+import ExpoModulesCore
+import Photos
+
+public final class TracesCollectorAppDelegate: ExpoAppDelegateSubscriber {
+  public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+    Places.shared.resume()
+    return true
+  }
+}
+
+public final class TracesCollectorModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("TracesCollector")
+    Events("change")
+    Constant("folder") { SavedFiles.folder.absoluteString }
+    Constant("storage") { SavedFiles.storage.path }
+
+    OnStartObserving { Places.shared.onChange = { [weak self] in self?.sendEvent("change") } }
+    OnStopObserving { Places.shared.onChange = nil }
+
+    /// `partly`: places only while the app is open, or only some of the photos.
+    AsyncFunction("access") { (source: String) async throws -> String in
+      switch source {
+      case "places":
+        switch Places.shared.status {
+        case .authorizedAlways: return "granted"
+        case .authorizedWhenInUse: return "partly"
+        case .notDetermined: return "unasked"
+        default: return "denied"
+        }
+      case "photos":
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized: return "granted"
+        case .limited: return "partly"
+        case .notDetermined: return "unasked"
+        default: return "denied"
+        }
+      case "steps":
+        guard Steps.isAvailable else { return "unavailable" }
+        return try await Steps.hasAsked() ? "granted" : "unasked"
+      default:
+        // No app on an iPhone may read how long others were used. A shortcut hands that on, see app-intents.
+        return "unavailable"
+      }
+    }
+
+    AsyncFunction("ask") { (source: String) async throws in
+      switch source {
+      case "places": await MainActor.run { Places.shared.ask() }
+      case "photos": _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+      case "steps": try await Steps.ask()
+      default: break
+      }
+    }
+
+    Function("isSavingPlaces") { Places.shared.isOn }
+    AsyncFunction("savePlaces") { (on: Bool) in on ? Places.shared.start() : Places.shared.stop() }.runOnQueue(.main)
+    AsyncFunction("savePlaceNow") { () async throws in try await Places.shared.saveNow() }
+
+    AsyncFunction("readSteps") { (from: Double, to: Double) async throws -> [[String: Any]] in
+      try await Steps.read(from: Date(timeIntervalSince1970: from / 1000), to: Date(timeIntervalSince1970: to / 1000))
+    }
+
+    /// When and where photos were taken, the oldest first. No picture is opened, and those without a place are left out.
+    AsyncFunction("readPhotos") { (since: Double) -> [String] in
+      let options = PHFetchOptions()
+      options.predicate = NSPredicate(format: "creationDate > %@", Date(timeIntervalSince1970: since / 1000) as NSDate)
+      options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
+      var lines: [String] = []
+      PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { photo, _, _ in
+        guard let moment = photo.creationDate, let place = photo.location?.coordinate else { return }
+        lines.append("\(SavedFiles.text(of: moment)) | \(place.latitude) | \(place.longitude)")
+      }
+      return lines
+    }
+  }
+}

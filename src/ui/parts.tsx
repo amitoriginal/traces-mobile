@@ -52,12 +52,12 @@ export function LinkRow({ title, detail, onPress, label, children, strong = true
   )
 }
 
-/** `main` is the one button that a page is about, and there is only one of it. */
-export function Button({ title, onPress, main = false, disabled, wide = false, label }: { title: string; onPress: () => void; main?: boolean; disabled?: boolean; wide?: boolean; label?: string }) {
+/** `main` is the one button that a page is about, and there is only one of it. `danger` is for what can't be taken back. */
+export function Button({ title, onPress, main = false, danger = false, disabled, wide = false, label }: { title: string; onPress: () => void; main?: boolean; danger?: boolean; disabled?: boolean; wide?: boolean; label?: string }) {
   const theme = useTheme()
   return (
     <Press onPress={onPress} disabled={disabled} accessibilityLabel={label ?? title} round={100} style={[styles.button, wide && styles.wide, { backgroundColor: main ? theme.tint : theme.wash }, disabled && styles.off]}>
-      <Text bold style={[styles.center, { color: main ? theme.onTint : theme.onWash }]}>{title}</Text>
+      <Text bold style={[styles.center, { color: main ? theme.onTint : danger ? theme.critical : theme.onWash }]}>{title}</Text>
     </Press>
   )
 }

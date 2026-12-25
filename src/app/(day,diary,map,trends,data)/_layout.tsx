@@ -12,8 +12,21 @@ export const unstable_settings = {
   data: { anchor: 'data' },
 }
 
+/** A page with a map over the full width has its own way back on the map. */
+const onMap = (name: string, title: string) => ({ name, options: { title, headerShown: false } })
+const page = (name: string, title: string) => ({ name, options: { title } })
+const DAY = onMap('day/[day]', 'Day')
+const FROM_DIARY = [DAY, onMap('trip/[day]', 'Trip'), onMap('year/[year]', 'Year')]
+const PAGES = {
+  '(day)': [onMap('index', 'Day'), ...FROM_DIARY],
+  '(diary)': [page('diary', 'Diary'), ...FROM_DIARY],
+  '(map)': [onMap('map', 'Map'), page('map-list', 'On the map'), onMap('name-places', 'Name places'), ...FROM_DIARY],
+  '(trends)': [page('trends', 'Trends'), DAY],
+  '(data)': [page('data', 'Data'), page('files', 'Files'), page('entries', 'Names and notes'), page('settings', 'Settings'), page('about', 'About Traces'), page('shortcuts', 'Shortcuts')],
+}
+
 /** The pages of one tab, one on top of the other. Each tab keeps its own, and a swipe from the edge leads back. */
-export default function TabStack() {
+export default function TabStack({ segment }: { segment: keyof typeof PAGES }) {
   const theme = useTheme()
   return (
     // Its own, because inside of a tab the bar of the tabs counts as an edge, too.
@@ -30,8 +43,7 @@ export default function TabStack() {
             : { headerStyle: { backgroundColor: theme.page as string } }),
         }}
       >
-        <Stack.Screen name="index" options={{ headerShown: false, title: 'Day' }} />
-        <Stack.Screen name="day/[day]" options={{ headerShown: false, title: 'Day' }} />
+        {PAGES[segment].map(({ name, options }) => <Stack.Screen key={name} name={name} options={options} />)}
       </Stack>
     </SafeAreaProvider>
   )

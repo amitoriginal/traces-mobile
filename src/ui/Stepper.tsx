@@ -9,12 +9,11 @@ import { TOUCH, useTheme } from './theme'
 /** What a page with a map is about, with a way to the one before and after. With `onPress`, there is more to choose from. */
 export function Stepper({ title, label = title, hint, onPress, before, after }: { title: string; label?: string; hint?: string; onPress?: () => void; before: ReactNode; after: ReactNode }) {
   const theme = useTheme()
-  const words = <Text bold numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.5} style={styles.shrink}>{title}</Text>
   return (
     <Glass style={styles.stepper}>
       {before}
       <Press onPress={onPress} disabled={!onPress} accessibilityRole="header" accessibilityLabel={label} accessibilityHint={hint} style={styles.title}>
-        {words}
+        <Text bold numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.5} style={styles.shrink}>{title}</Text>
         {onPress && <Icon name="down" size={12} color={theme.soft} />}
       </Press>
       {after}

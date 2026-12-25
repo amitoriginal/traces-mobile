@@ -17,5 +17,6 @@
       "dexie-react-hooks": ["./src/storage/live.ts"]
     }
   },
-  "include": ["index.ts", "src", "web/src"]
+  // The last two are made by Expo, for the addresses of the pages.
+  "include": ["index.ts", "src", "modules", "web/src", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }
