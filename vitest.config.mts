@@ -14,6 +14,7 @@ export default defineConfig({
       { find: /^dexie$/, replacement: here('src/storage/dexie.ts') },
       { find: /^dexie-react-hooks$/, replacement: here('src/storage/live.ts') },
       { find: /^fake-indexeddb\/auto$/, replacement: here('tests/nothing.ts') },
+      { find: /^expo-sqlite$/, replacement: here('tests/sqlite.ts') },
     ],
   },
   test: {

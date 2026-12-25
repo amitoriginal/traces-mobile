@@ -19,7 +19,7 @@ const NOTE = join(HERE, 'docs', 'web-app.md')
 const TABLE = '|---|---|---|---|\n'
 
 /** What is taken over as it is: the rules, the file formats they read, and the made-up files. */
-const RULES = ['src/data/', 'src/stats/', 'src/model.ts', 'src/ui/format.ts', 'docs/files.md', 'test-data/Traces/']
+const RULES = ['src/data/', 'src/stats/', 'src/model.ts', 'src/ui/format.ts', 'src/map/names.ts', 'src/map/together.ts', 'src/map/world.ts', 'docs/files.md', 'test-data/Traces/']
 const isRule = path => RULES.some(rule => (rule.endsWith('/') ? path.startsWith(rule) : path === rule))
 
 const git = (...args) => execFileSync('git', ['-C', WEB_APP, ...args], { encoding: 'utf8', maxBuffer: 64_000_000 })

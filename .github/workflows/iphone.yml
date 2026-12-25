@@ -18,7 +18,8 @@ env:
 
 jobs:
   simulator:
-    runs-on: xcode-27
+    # Its Xcode 26 knows Apple's glass. The Macs with Xcode 27 were never free when they were asked for on 25 December 2026.
+    runs-on: macos-26
     timeout-minutes: 75
     permissions:
       contents: read

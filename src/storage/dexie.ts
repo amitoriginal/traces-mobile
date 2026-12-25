@@ -1,11 +1,13 @@
+import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite'
+import { forgetWritten, inOneGo, noteRead, noteWritten } from './changes'
+
 /**
  * Stands in for Dexie, the library with which the web app keeps its data in a browser. `web/src/data/db.ts` was written for
- * that one and is never changed here, so this has the same names and does the same, as far as that file needs it.
- *
- * Nothing is kept yet. When the app closes, everything is gone. SQLite comes below this with step 4 of the plan.
+ * that one and is never changed here, so this has the same names and does the same, as far as that file needs it. Below it is
+ * SQLite, with a table for each of Dexie's: the key of a row, and the row itself as JSON.
  */
 
-/** Some rows of a table, picked only once somebody asks for them. */
+/** Some rows of a table, looked up only once somebody asks for them. */
 class Collection<T> {
   private readonly table: Table<T>
   private readonly pick: () => T[]
@@ -32,29 +34,43 @@ class Collection<T> {
   }
 }
 
+interface Row { row: string }
+const parse = <T>({ row }: Row) => JSON.parse(row) as T
+
 export class Table<T, K extends string = string> {
   readonly name: string
   readonly keyOf: (row: T) => K
-  /** Each row as text, so nobody changes what is stored by changing what they were given. */
-  private rows = new Map<K, string>()
+  private readonly database: SQLiteDatabase
+  private isThere = false
 
-  constructor(name: string, key: string) {
+  constructor(database: SQLiteDatabase, name: string, key: string) {
+    this.database = database
     this.name = name
     this.keyOf = row => row[key as keyof T] as K
   }
 
-  /** In the order of their keys, as a browser gives them. */
-  private all(): T[] {
-    return [...this.rows].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, row]) => JSON.parse(row) as T)
+  /** Made when it is needed first, so tables that only older versions of the web app had never come to be. */
+  make() {
+    // The names come from db.ts and from nowhere else.
+    if (!this.isThere) this.database.execSync(`CREATE TABLE IF NOT EXISTS "${this.name}" (key TEXT PRIMARY KEY NOT NULL, row TEXT NOT NULL) WITHOUT ROWID`)
+    this.isThere = true
   }
 
-  private by(field: keyof T & string) {
-    return this.all().sort((a, b) => (a[field] < b[field] ? -1 : a[field] > b[field] ? 1 : 0))
+  private get file() {
+    this.make()
+    return this.database
+  }
+
+  /** In the order of their keys, as a browser gives them. */
+  private select(rest = '', ...values: string[]): T[] {
+    noteRead(this.name, 'all')
+    return this.file.getAllSync<Row>(`SELECT row FROM "${this.name}" ${rest}`, ...values).map(row => parse<T>(row))
   }
 
   async get(key: K): Promise<T | undefined> {
-    const row = this.rows.get(key)
-    return row === undefined ? undefined : (JSON.parse(row) as T)
+    noteRead(this.name, [key])
+    const found = this.file.getFirstSync<Row>(`SELECT row FROM "${this.name}" WHERE key = ?`, key)
+    return found ? parse<T>(found) : undefined
   }
 
   bulkGet(keys: K[]) {
@@ -62,15 +78,23 @@ export class Table<T, K extends string = string> {
   }
 
   async toArray() {
-    return this.all()
+    return this.select('ORDER BY key')
   }
 
   async count() {
-    return this.rows.size
+    noteRead(this.name, 'all')
+    return this.file.getFirstSync<{ count: number }>(`SELECT count(*) AS count FROM "${this.name}"`)!.count
   }
 
   async bulkPut(rows: T[]) {
-    for (const row of rows) this.rows.set(this.keyOf(row), JSON.stringify(row))
+    if (!rows.length) return
+    const statement = this.file.prepareSync(`INSERT INTO "${this.name}" (key, row) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET row = excluded.row`)
+    try {
+      for (const row of rows) statement.executeSync(this.keyOf(row), JSON.stringify(row))
+    } finally {
+      statement.finalizeSync()
+    }
+    noteWritten(this.name, rows.map(this.keyOf))
   }
 
   put(row: T) {
@@ -83,7 +107,14 @@ export class Table<T, K extends string = string> {
   }
 
   async bulkDelete(keys: K[]) {
-    for (const key of keys) this.rows.delete(key)
+    if (!keys.length) return
+    const statement = this.file.prepareSync(`DELETE FROM "${this.name}" WHERE key = ?`)
+    try {
+      for (const key of keys) statement.executeSync(key)
+    } finally {
+      statement.finalizeSync()
+    }
+    noteWritten(this.name, keys)
   }
 
   delete(key: K) {
@@ -91,29 +122,28 @@ export class Table<T, K extends string = string> {
   }
 
   async clear() {
-    this.rows.clear()
+    this.file.execSync(`DELETE FROM "${this.name}"`)
+    noteWritten(this.name, 'all')
+  }
+
+  private some(pick: () => T[]) {
+    return new Collection<T>(this as unknown as Table<T>, pick)
   }
 
   filter(fits: (row: T) => boolean) {
-    return new Collection<T>(this as unknown as Table<T>, () => this.all()).filter(fits)
+    return this.some(() => this.select('ORDER BY key')).filter(fits)
   }
 
   orderBy(field: keyof T & string) {
-    return new Collection<T>(this as unknown as Table<T>, () => this.by(field))
+    return this.some(() => this.select(`ORDER BY row ->> '$.${field}', key`))
   }
 
   /** Both ends belong to it, which is the only way that `db.ts` asks. */
   where(field: keyof T & string) {
     return {
       between: (from: string | undefined, to: string | undefined, _withFrom: true, _withTo: true) =>
-        this.orderBy(field).filter(row => from !== undefined && to !== undefined && String(row[field]) >= from && String(row[field]) <= to),
+        this.some(() => (from === undefined || to === undefined ? [] : this.select(`WHERE row ->> '$.${field}' BETWEEN ? AND ? ORDER BY row ->> '$.${field}', key`, from, to))),
     }
-  }
-
-  /** Remembers what is stored now, and hands back the way to return to it. */
-  remember() {
-    const before = new Map(this.rows)
-    return () => { this.rows = before }
   }
 }
 
@@ -125,9 +155,13 @@ type AnyTable = Table<any>
 
 export default class Dexie {
   tables: AnyTable[] = []
+  private readonly file: SQLiteDatabase
   private last: Promise<unknown> = Promise.resolve()
 
-  constructor(_name: string, _options?: object) {}
+  constructor(name: string, _options?: object) {
+    this.file = openDatabaseSync(`${name}.db`)
+    this.file.execSync('PRAGMA journal_mode = WAL')
+  }
 
   /** This app had no version before, so all of them are the same storage, made step by step. */
   version(_number: number) {
@@ -136,7 +170,7 @@ export default class Dexie {
         for (const [name, keys] of Object.entries(kinds)) {
           const before = this.tables.find(table => table.name === name)
           if (keys === null) this.tables = this.tables.filter(table => table !== before)
-          else if (!before) this.tables.push(new Table(name, keys.split(',')[0]!))
+          else if (!before) this.tables.push(new Table(this.file, name, keys.split(',')[0]!))
           Object.assign(this, { [name]: this.tables.find(table => table.name === name) })
         }
         return version
@@ -157,17 +191,21 @@ export default class Dexie {
    */
   transaction<R>(_mode: 'rw', ...parts: [...tables: (AnyTable | AnyTable[])[], work: () => Promise<R>]): Promise<R> {
     const work = parts.at(-1) as () => Promise<R>
-    const run = async () => {
+    const result = this.last.then(() => inOneGo(async () => {
       await pause()
-      const back = this.tables.map(table => table.remember())
+      // Not on the way, or a table would be gone again with a change that fails.
+      this.tables.forEach(table => table.make())
+      this.file.execSync('BEGIN')
       try {
-        return await work()
+        const done = await work()
+        this.file.execSync('COMMIT')
+        return done
       } catch (error) {
-        back.forEach(undo => undo())
+        this.file.execSync('ROLLBACK')
+        forgetWritten()
         throw error
       }
-    }
-    const result = this.last.then(run)
+    }))
     this.last = result.catch(() => {})
     return result
   }
