@@ -45,13 +45,21 @@ const android = (): SurfaceColors => ({
   wash: dynamic.secondaryContainer, onWash: dynamic.onSecondaryContainer, tint: dynamic.primary, onTint: dynamic.onPrimary, good: dynamic.tertiary, critical: dynamic.error,
 })
 
-export interface Theme extends SurfaceColors { dark: boolean; data: DataColors }
+export interface Theme extends SurfaceColors {
+  dark: boolean
+  /**
+   * The key of every part that Android draws by itself. A phone can turn dark while the app is open, and Android doesn't tell those that
+   * are out of sight in another tab. So they are made again, or their words would stay dark on what is dark now.
+   */
+  mode: 'light' | 'dark'
+  data: DataColors
+}
 
 /** Made when they are first needed, because Android only names the colors of the mode it is in. */
 const themes: { light?: Theme; dark?: Theme } = {}
 const themeOf = (dark: boolean) => (themes[dark ? 'dark' : 'light'] ??= dark
-  ? { ...(Platform.OS === 'ios' ? IOS_DARK : android()), dark, data: DATA_DARK }
-  : { ...(Platform.OS === 'ios' ? IOS_LIGHT : android()), dark, data: DATA_LIGHT })
+  ? { ...(Platform.OS === 'ios' ? IOS_DARK : android()), dark, mode: 'dark', data: DATA_DARK }
+  : { ...(Platform.OS === 'ios' ? IOS_LIGHT : android()), dark, mode: 'light', data: DATA_LIGHT })
 
 /** The colors for now. A screen that uses them is drawn again when the phone turns dark. */
 export const useTheme = (): Theme => themeOf(useColorScheme() === 'dark')

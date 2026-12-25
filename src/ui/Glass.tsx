@@ -7,12 +7,18 @@ import { useTheme } from './theme'
 export const HAS_GLASS = isLiquidGlassAvailable()
 
 /**
+ * Small glass turns light by itself on something light, and the street map is light in the dark, too. The words on it would stay light and
+ * be gone. With this much of a dark color it stays dark.
+ */
+const DARK = 'rgba(28, 28, 30, 0.7)'
+
+/**
  * Something that floats on a map. On Android and on older iPhones it is a solid surface with a shadow, as those systems do it.
  * It never becomes transparent as a whole, because glass can't be drawn then.
  */
 export function Glass({ children, style, interactive = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; interactive?: boolean }) {
   const theme = useTheme()
-  if (HAS_GLASS) return <GlassView style={style} isInteractive={interactive} colorScheme={theme.dark ? 'dark' : 'light'}>{children}</GlassView>
+  if (HAS_GLASS) return <GlassView style={style} isInteractive={interactive} colorScheme={theme.mode} tintColor={theme.dark ? DARK : undefined}>{children}</GlassView>
   return <View style={[styles.solid, { backgroundColor: theme.card }, style]}>{children}</View>
 }
 

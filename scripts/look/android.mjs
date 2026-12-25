@@ -29,12 +29,13 @@ function onScreen() {
   }
   return []
 }
-async function find(words, patient = true) {
+async function find(asked, patient = true) {
+  const [, words, nth] = asked.match(/^(.*?)(?: \((\d)\))?$/)
   for (let i = 0; i < (patient ? 8 : 1); i++) {
     if (i) await wait(0.6)
     const all = onScreen()
     for (const fits of [w => w === words, w => w.startsWith(words), w => w.includes(words)]) {
-      const found = all.find(n => n.words.some(fits))
+      const found = all.filter(n => n.words.some(fits))[(nth ?? 1) - 1]
       if (found) return found
     }
   }

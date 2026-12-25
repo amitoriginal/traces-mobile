@@ -25,6 +25,7 @@ export function Choice<T extends string>({ label, options, value, onChange }: { 
   }
   return (
     <SegmentedControl
+      key={theme.mode}
       values={keys.map(key => options[key])}
       selectedIndex={keys.indexOf(value)}
       onChange={({ nativeEvent }) => { const next = keys[nativeEvent.selectedSegmentIndex]; if (next !== undefined && next !== value) onChange(next) }}

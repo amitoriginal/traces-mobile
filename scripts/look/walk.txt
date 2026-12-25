@@ -4,6 +4,7 @@
 #   fresh, start     open the app for the first time, or again
 #   open page        go to a page by its address
 #   tap words        tap what says these words, or begins with them
+#   tap words (2)    the second one that says so
 #   see, gone words  they have to be there, or must not be
 #   photo name       wait swipe type back    dark light    text large, text normal
 #   allow            say yes to every question of the phone itself
@@ -43,7 +44,7 @@ swipe up
 swipe up
 swipe up
 photo day-end
-open day/2026-12-24
+open
 wait 3
 tap Thursday, December 24, 2026
 wait 2
@@ -55,8 +56,6 @@ photo day-chosen
 tap Play the day
 wait 2
 photo day-playing
-open
-wait 2
 tap Today
 wait 3
 photo day-today
@@ -114,10 +113,11 @@ wait 1
 photo map-chosen
 swipe up
 photo map-below
-tap As a list
+open map-list
 wait 1
 photo map-list
 back
+wait 1
 tap All time
 wait 1
 photo map-period
@@ -288,9 +288,12 @@ tap Places
 allow
 wait 2
 photo collect-places
-android: tap Allow always
+tap Allow always
+ios: allow
 android: tap Allow all the time
 android: back
+wait 1
+photo collect-always
 tap Steps
 allow
 wait 2
@@ -360,6 +363,7 @@ wait 2
 tap Use my own data
 wait 2
 android: files
+swipe up
 tap Load Traces folder
 wait 3
 photo folder-picker
@@ -374,6 +378,18 @@ android: tap ALLOW
 wait 6
 photo folder-loaded
 see Read 34 files
+open files
+wait 1
+swipe up
+tap Save a copy (2)
+wait 3
+photo copy-picker
+ios: tap Open
+android: tap USE THIS FOLDER
+android: tap ALLOW
+wait 2
+photo copy-done
+see The copy is in the folder you picked
 
 == offline
 android: offline

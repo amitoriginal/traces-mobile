@@ -99,5 +99,8 @@ Every push runs lint, tests and build (`.github/workflows/check.yml`). Nothing i
 - An Android build on Windows fails, because its paths get longer than 260 characters. It works on Linux and on GitHub.
 - `Color.android.dynamic` names the colors of the mode the phone is in at that moment, so they are looked up once for light and once for
   dark (`src/ui/theme.ts`).
+- **A phone turns dark while the app is open,** and only half of it follows by itself. Titles need the `ThemeProvider` in `src/app/_layout.tsx`, small glass
+  needs a dark tint (`src/ui/Glass.tsx`), and what Android draws by itself has to be made again (`theme.mode` as its key). The part `dark` of the walk
+  turns the phone dark after all tabs were opened, so this shows.
 - Text in icons grows with the size set on the phone and outgrows its frame. So icons are drawn, and only grow a little (`src/ui/Icon.tsx`).
 - Inside of a tab, the bar of the tabs counts as an edge of the screen. So each tab has its own `SafeAreaProvider`.

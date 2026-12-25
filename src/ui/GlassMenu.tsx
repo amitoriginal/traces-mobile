@@ -11,7 +11,7 @@ export function GlassMenu({ label, value, options, onChange }: { label: string; 
   const shown = options.find(([key]) => key === value)?.[1] ?? ''
   return (
     <Glass style={styles.pill} interactive>
-      <MenuView actions={options.map(([key, title]) => ({ id: `pick ${key}`, title, state: key === value ? 'on' as const : 'off' as const }))} onPressAction={({ nativeEvent }) => { if (nativeEvent.event.startsWith('pick ')) onChange(nativeEvent.event.slice(5)) }}>
+      <MenuView key={theme.mode} actions={options.map(([key, title]) => ({ id: `pick ${key}`, title, state: key === value ? 'on' as const : 'off' as const }))} onPressAction={({ nativeEvent }) => { if (nativeEvent.event.startsWith('pick ')) onChange(nativeEvent.event.slice(5)) }}>
         <View style={styles.inside} accessible accessibilityRole="button" accessibilityLabel={`${label}, ${shown}`}>
           <Text look="small" bold maxFontSizeMultiplier={1.6}>{shown}</Text>
           <Icon name="down" size={12} color={theme.soft} />

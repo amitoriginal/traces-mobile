@@ -1,7 +1,7 @@
 import { FlashList, type FlashListRef, type ViewToken } from '@shopify/flash-list'
 import { Stack, useRouter } from 'expo-router'
 import { useDeferredValue, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatDay } from '@web/data/dates'
 import { kindBeside } from '@web/data/entries'
@@ -140,7 +140,16 @@ export function DiaryScreen({ place }: { place?: PlaceRef }) {
         options={{
           title: placeName ?? 'Diary',
           headerLargeTitle: !isPlace,
-          headerSearchBarOptions: { placeholder: 'Places, trips, notes', hideWhenScrolling: false, autoCapitalize: 'none', placement: 'stacked', onChangeText: ({ nativeEvent }) => setTyped(nativeEvent.text), onCancelButtonPress: () => setTyped('') },
+          headerSearchBarOptions: {
+            placeholder: 'Places, trips, notes',
+            // An iPhone knows its colors. Android would keep those of the mode in which the page was made.
+            ...(Platform.OS === 'android' && { textColor: theme.ink, hintTextColor: theme.soft, headerIconColor: theme.ink }),
+            hideWhenScrolling: false,
+            autoCapitalize: 'none',
+            placement: 'stacked',
+            onChangeText: ({ nativeEvent }) => setTyped(nativeEvent.text),
+            onCancelButtonPress: () => setTyped(''),
+          },
         }}
       />
       {showsDays && month && months.length > 1 && (

@@ -9,7 +9,7 @@ export function Pick<T extends string>({ label, options, value, onChange }: { la
   const theme = useTheme()
   const shown = options.find(([key]) => key === value)?.[1] ?? ''
   return (
-    <MenuView actions={options.map(([key, title]) => ({ id: `pick ${key}`, title, state: key === value ? 'on' as const : 'off' as const }))} onPressAction={({ nativeEvent }) => {
+    <MenuView key={theme.mode} actions={options.map(([key, title]) => ({ id: `pick ${key}`, title, state: key === value ? 'on' as const : 'off' as const }))} onPressAction={({ nativeEvent }) => {
       const found = options.find(([key]) => `pick ${key}` === nativeEvent.event)
       if (found) onChange(found[0])
     }}>

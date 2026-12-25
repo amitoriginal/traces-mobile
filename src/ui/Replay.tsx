@@ -49,6 +49,7 @@ export function Replay({ replay, beginning, what, say }: {
         <Icon name={running ? 'pause' : 'play'} size={20} color={theme.onWash} />
       </Press>
       <Slider
+        key={theme.mode}
         style={styles.slider}
         minimumValue={0}
         maximumValue={end}

@@ -32,6 +32,7 @@ export function HeaderMenu({ label, shown, value, groups, onChange }: { label: s
       options={{
         headerRight: () => (
           <MenuView
+            key={theme.mode}
             actions={groups.flatMap(({ title, options }): MenuAction[] => (title ? [{ id: title, title, subactions: options.map(action) }] : options.map(action)))}
             onPressAction={({ nativeEvent }) => { if (nativeEvent.event.startsWith('pick ')) onChange(nativeEvent.event.slice(5)) }}
           >

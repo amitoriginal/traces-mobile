@@ -13,6 +13,7 @@ final class Look: XCTestCase {
     let place: CGRect
     /// The bars of the iPhone float above the page, and what lies below them can't be tapped there.
     let isInBar: Bool
+    let isEnabled: Bool
   }
 
   override func setUp() {
@@ -50,8 +51,12 @@ final class Look: XCTestCase {
     case "fresh":
       app.terminate()
       ask("fresh")
-      app.launch()
-      pause(4)
+      // Right after it was installed, the iPhone sometimes only shows its Home Screen.
+      for _ in 0..<5 {
+        app.launch()
+        pause(4)
+        if !onScreen(of: app).isEmpty { break }
+      }
     case "start":
       app.launch()
       pause(4)
@@ -85,7 +90,8 @@ final class Look: XCTestCase {
     case "swipe":
       if value == "up" { slide(from: 0.74, to: 0.3) } else { slide(from: 0.3, to: 0.74) }
     case "type":
-      app.typeText(value)
+      // Letter by letter, as a person does. All at once, some got lost.
+      for letter in value { app.typeText(String(letter)) }
       pause(0.5)
     case "back":
       app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
@@ -133,7 +139,7 @@ final class Look: XCTestCase {
       let isBar = isInBar || [.tabBar, .navigationBar, .alert, .sheet, .menu, .popover].contains(node.elementType)
       for words in Set([node.label, node.value as? String ?? ""]) where !words.isEmpty && whole.frame.contains(CGPoint(x: node.frame.midX, y: node.frame.midY)) && !node.frame.isEmpty {
         // A space that never breaks counts as a space.
-        all.append(Found(words: words.replacingOccurrences(of: "\u{00a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " "), place: node.frame, isInBar: isBar))
+        all.append(Found(words: words.replacingOccurrences(of: "\u{00a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " "), place: node.frame, isInBar: isBar, isEnabled: node.isEnabled))
       }
       node.children.forEach { collect($0, isBar) }
     }
@@ -142,11 +148,17 @@ final class Look: XCTestCase {
   }
 
   /// What says exactly these words, or begins with them, or has them in it.
-  private func find(_ words: String, patient: Bool = true) -> Found? {
+  private func find(_ asked: String, patient: Bool = true) -> Found? {
+    var words = asked
+    var nth = 0
+    if let last = asked.range(of: #" \([1-9]\)$"#, options: .regularExpression) {
+      nth = (Int(asked[last].filter(\.isNumber)) ?? 1) - 1
+      words = String(asked[..<last.lowerBound])
+    }
     for i in 0..<(patient ? 7 : 1) {
       if i > 0 { pause(0.6) }
       let all = onScreen(of: app)
-      if let found = all.first(where: { $0.words == words }) ?? all.first(where: { $0.words.hasPrefix(words) }) ?? all.first(where: { $0.words.contains(words) }) { return found }
+      for found in [all.filter { $0.words == words }, all.filter { $0.words.hasPrefix(words) }, all.filter { $0.words.contains(words) }] where found.count > nth { return found[nth] }
     }
     return nil
   }
@@ -168,13 +180,12 @@ final class Look: XCTestCase {
     say("   NOT THERE: \(words)\n   but: \(all.joined(separator: " | ").prefix(900))")
   }
 
-  /// The questions of the phone itself, one after the other, as long as there are any. "Turn On All" is a switch, so it is only tapped once.
+  /// The questions of the phone itself, one after the other, as long as there are any. Health only allows once something is turned on.
   private func allow() {
-    var answers = ["Allow While Using App", "Change to Always Allow", "Allow Full Access", "Turn On All", "Allow", "OK"]
+    let answers = ["Allow While Using App", "Change to Always Allow", "Allow Full Access", "Allow", "Turn On All", "OK"]
     for _ in 0..<8 {
       pause(1.5)
-      guard let (words, place, found) = nextAnswer(answers, in: [system, app]) else { return }
-      if words == "Turn On All" { answers.removeAll { $0 == words } }
+      guard let (_, place, found) = nextAnswer(answers, in: [system, app]) else { return }
       tap(found, in: place)
     }
   }
@@ -183,7 +194,7 @@ final class Look: XCTestCase {
     let seen = places.map { ($0, onScreen(of: $0)) }
     for words in answers {
       for (place, all) in seen {
-        if let found = all.first(where: { $0.words == words }) { return (words, place, found) }
+        if let found = all.first(where: { $0.words == words && $0.isEnabled }) { return (words, place, found) }
       }
     }
     return nil
