@@ -1,0 +1,21 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    // Reading past the end of a list gives nothing, which would end in an empty screen.
+    "noUncheckedIndexedAccess": true,
+    "types": ["expo/types"],
+    // Expo follows these when it puts the app together. vitest.config.mts has the same for the tests.
+    "paths": {
+      "@web/*": ["./web/src/*"],
+      "dexie": ["./src/storage/dexie.ts"],
+      "dexie-react-hooks": ["./src/storage/live.ts"]
+    }
+  },
+  "include": ["index.ts", "src", "web/src"]
+}

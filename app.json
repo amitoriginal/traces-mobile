@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Traces",
+    "slug": "traces",
+    "scheme": "traces",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "io.github.amitoriginal.traces",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "io.github.amitoriginal.traces",
+      "allowBackup": false,
+      "predictiveBackGestureEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-foreground.png",
+        "monochromeImage": "./assets/android-monochrome.png",
+        "backgroundColor": "#064E40"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-system-ui",
+      "@maplibre/maplibre-react-native",
+      ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 120, "backgroundColor": "#f2f2f7", "dark": { "image": "./assets/splash.png", "backgroundColor": "#08080a" } }]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

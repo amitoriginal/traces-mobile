@@ -1,0 +1,69 @@
+2026-12-01T08:00:00 | 52.36686 | 4.90378 | Amsterdam
+2026-12-01T13:00:00 | 52.33776 | 4.87421 | Amsterdam | weather 3°C Sunny
+2026-12-01T19:00:00 | 52.36880 | 4.90345 | Amsterdam
+2026-12-02T08:00:00 | 52.36717 | 4.90409 | Amsterdam
+2026-12-02T13:00:00 | 52.34033 | 4.87212 | Amsterdam | weather 5°C Light rain
+2026-12-02T19:00:00 | 52.36811 | 4.90287 | Amsterdam
+2026-12-03T08:00:00 | 52.36718 | 4.90458 | Amsterdam
+2026-12-03T13:00:00 | 52.33997 | 4.87208 | Amsterdam | weather 5°C Light rain
+2026-12-03T19:00:00 | 52.36903 | 4.90558 | Amsterdam
+2026-12-04T08:00:00 | 52.36835 | 4.90396 | Amsterdam
+2026-12-04T13:00:00 | 52.33879 | 4.87261 | Amsterdam | weather 8°C Cloudy
+2026-12-04T19:00:00 | 52.36716 | 4.90529 | Amsterdam
+2026-12-05T08:00:00 | 52.50845 | 13.39127 | Berlin
+2026-12-05T13:00:00 | 52.52440 | 13.39529 | Berlin | weather 6°C Cloudy
+2026-12-05T19:00:00 | 52.51583 | 13.41579 | Berlin
+2026-12-06T08:00:00 | 52.51524 | 13.39389 | Berlin
+2026-12-06T13:00:00 | 52.50214 | 13.42304 | Berlin | weather 8°C Sunny
+2026-12-06T19:00:00 | 52.50648 | 13.40933 | Berlin
+2026-12-07T08:00:00 | 52.53274 | 13.40749 | Berlin
+2026-12-07T13:00:00 | 52.53137 | 13.42161 | Berlin | weather 7°C Cloudy
+2026-12-07T19:00:00 | 52.51759 | 13.38816 | Berlin
+2026-12-08T06:58:20 | 52.36671 | 4.90443 | Amsterdam | battery 100 | charger No | focus  | event wake up
+2026-12-08T08:00:00 | 52.52782 | 13.38952 | Berlin
+2026-12-08T13:00:00 | 52.52243 | 13.39528 | Berlin | weather 5°C Light rain
+2026-12-08T19:00:00 | 52.53096 | 13.38666 | Berlin
+2026-12-08T23:12:05 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus  | event sleep
+2026-12-08T23:12:11 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus Do Not Disturb | event 
+2026-12-09T07:03:20 | 52.36671 | 4.90443 | Amsterdam | battery 100 | charger No | focus  | event wake up
+2026-12-09T08:00:00 | 52.36592 | 4.90562 | Amsterdam
+2026-12-09T08:24:00 | 52.36671 | 4.90443 | Amsterdam | battery 97 | charger No | focus  | event Car connected
+2026-12-09T08:47:00 | 52.34026 | 4.87383 | Amsterdam | battery 99 | charger Yes | focus  | event Car disconnected
+2026-12-09T13:00:00 | 52.34052 | 4.87219 | Amsterdam | weather 2°C Sunny
+2026-12-09T19:00:00 | 52.36699 | 4.90240 | Amsterdam
+2026-12-09T22:55:05 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus  | event sleep
+2026-12-09T22:55:11 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus Do Not Disturb | event 
+2026-12-10T07:01:20 | 52.36671 | 4.90443 | Amsterdam | battery 100 | charger No | focus  | event wake up
+2026-12-10T08:00:00 | 52.36944 | 4.90392 | Amsterdam
+2026-12-10T13:00:00 | 52.33772 | 4.87491 | Amsterdam | weather 2°C Sunny
+2026-12-10T19:00:00 | 52.36715 | 4.90513 | Amsterdam
+2026-12-10T23:31:05 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus  | event sleep
+2026-12-10T23:31:11 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus Do Not Disturb | event 
+2026-12-11T07:10:20 | 52.36671 | 4.90443 | Amsterdam | battery 100 | charger No | focus  | event wake up
+2026-12-11T08:00:00 | 52.36902 | 4.90370 | Amsterdam
+2026-12-11T13:00:00 | 52.33721 | 4.87466 | Amsterdam | weather 9°C Cloudy
+2026-12-11T19:00:00 | 52.36879 | 4.90356 | Amsterdam
+2026-12-11T23:58:05 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus  | event sleep
+2026-12-11T23:58:11 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus Do Not Disturb | event 
+2026-12-12T08:00:00 | 52.36960 | 4.90376 | Amsterdam
+2026-12-12T13:00:00 | 52.36844 | 4.90388 | Amsterdam | weather 2°C Cloudy
+2026-12-12T19:00:00 | 52.36811 | 4.90586 | Amsterdam
+2026-12-13T08:00:00 | 52.36815 | 4.90582 | Amsterdam
+2026-12-13T08:34:20 | 52.36671 | 4.90443 | Amsterdam | battery 100 | charger No | focus  | event wake up
+2026-12-13T13:00:00 | 52.36751 | 4.90257 | Amsterdam | weather 8°C Light rain
+2026-12-13T19:00:00 | 52.36783 | 4.90359 | Amsterdam
+2026-12-13T22:41:05 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus  | event sleep
+2026-12-13T22:41:11 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus Do Not Disturb | event 
+2026-12-14T06:55:20 | 52.36671 | 4.90443 | Amsterdam | battery 100 | charger No | focus  | event wake up
+2026-12-14T08:00:00 | 52.36625 | 4.90493 | Amsterdam
+2026-12-14T08:24:00 | 52.36671 | 4.90443 | Amsterdam | battery 97 | charger No | focus  | event Car connected
+2026-12-14T08:47:00 | 52.34026 | 4.87383 | Amsterdam | battery 99 | charger Yes | focus  | event Car disconnected
+2026-12-14T13:00:00 | 52.33821 | 4.87444 | Amsterdam | weather 3°C Light rain
+2026-12-14T19:00:00 | 52.36663 | 4.90600 | Amsterdam
+2026-12-14T23:05:05 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus  | event sleep
+2026-12-14T23:05:11 | 52.36671 | 4.90443 | Amsterdam | battery 41 | charger Yes | focus Do Not Disturb | event 
+2026-12-15T07:02:20 | 52.36671 | 4.90443 | Amsterdam | battery 100 | charger No | focus  | event wake up
+2026-12-15T08:00:00 | 52.36562 | 4.90277 | Amsterdam
+2026-12-15T13:00:00 | 52.33949 | 4.87148 | Amsterdam | weather 2°C Cloudy
+2026-12-15T19:00:00 | 52.36604 | 4.90524 | Amsterdam
+2026-12-16T08:00:00 | 52.36800 | 4.90421 | Amsterdam

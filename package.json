@@ -1,0 +1,47 @@
+{
+  "name": "traces-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "main": "index.ts",
+  "scripts": {
+    "login": "node --env-file=expo.env node_modules/expo/bin/cli login",
+    "start": "node --env-file=expo.env node_modules/expo/bin/cli start",
+    "lint": "oxlint --deny-warnings",
+    "test": "vitest run",
+    "build": "tsc && tsc -p tests && node --env-file=expo.env node_modules/expo/bin/cli export --platform ios --platform android",
+    "web": "node scripts/from-web.mjs"
+  },
+  "dependencies": {
+    "@expo/material-symbols": "^0.1.1",
+    "@expo/ui": "~58.2.0",
+    "@maplibre/maplibre-react-native": "^11.5.2",
+    "expo": "~58.1.4",
+    "expo-constants": "~58.0.16",
+    "expo-glass-effect": "~58.0.6",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.1.1",
+    "expo-sharing": "~58.0.24",
+    "expo-splash-screen": "~58.0.15",
+    "expo-sqlite": "~58.0.19",
+    "expo-symbols": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-dom": "^19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-svg": "^15.16.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "@types/react": "~19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "oxlint": "^1.97.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

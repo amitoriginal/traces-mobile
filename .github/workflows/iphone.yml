@@ -1,0 +1,53 @@
+# Builds the iPhone app on a Mac and opens it in a simulator, because the laptop it is made on has Windows. The pictures it takes
+# stay for two weeks. Everything on them is made up.
+name: iPhone
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: 1
+  # The page that checks the rules is only in builds for tests.
+  EXPO_PUBLIC_CHECK: 1
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: xcodebuild -version && xcrun simctl list devices available | head -40
+      - name: Make the Xcode project
+        run: npx expo prebuild --platform ios --no-install && cd ios && pod install
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Traces.xcworkspace -scheme Traces -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO | tee build.log | grep -E "error:|warning: unre|BUILD|note: Run script" || (grep -nE "error|FAILED" build.log | tail -40; exit 1)
+      - name: Look at it
+        run: node scripts/look/iphone.mjs build/Build/Products/Release-iphonesimulator/Traces.app
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone
+          path: |
+            look
+            build.log
+          if-no-files-found: ignore
+          retention-days: 14

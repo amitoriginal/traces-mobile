@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["expo/types", "node"],
+    // A test that reads past the end of a list fails by itself.
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["../src", "../web/src", ".", "../vitest.config.mts"]
+}

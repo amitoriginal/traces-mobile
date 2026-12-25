@@ -1,0 +1,32 @@
+node_modules
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# What Expo makes by itself
+.expo
+dist
+expo-env.d.ts
+/ios
+/android
+
+# Keys and accounts never go into a repository
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+credentials.json
+google-services.json
+GoogleService-Info.plist
+.env*
+!.env.example
+
+# Private notes, which stay on this computer
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Real data must never be published. The made-up files are in web/test-data.
+/Traces
+/Old photos
