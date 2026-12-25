@@ -55,11 +55,11 @@ order of time. A *stop* is the saves in a row at one place, a *spot* a single pl
 | `npm run web` | What the web app has by now that this app doesn't. See [docs/web-app.md](docs/web-app.md) |
 | `node scripts/look/android.mjs [part …]` | Walk through the app on the connected Android phone or emulator |
 | `gh workflow run iphone.yml` | Build the iPhone app on GitHub's Mac, walk through it in a simulator, and keep the pictures for two weeks |
-| `gh workflow run android.yml` | Build the Android app on GitHub and test its native part. The result can be installed, but only to look at it |
+| `gh workflow run android.yml` | Build the Android app on GitHub and test its native part. The result can be installed, but only to look at it. It also runs by itself when that part changes |
 | `node scripts/icons.mjs` | After a new icon in `src/ui/Icon.tsx`, fetch its drawing for Android |
 | `npm run login` | Sign in to Expo, which only the owner does |
 
-Every push runs lint, tests and build (`.github/workflows/check.yml`). Nothing is published by a push.
+Every push runs lint, tests, build, and the tests in Swift for the iPhone's visits (`.github/workflows/check.yml`). Nothing is published by a push.
 
 ## Rules
 
@@ -71,6 +71,8 @@ Every push runs lint, tests and build (`.github/workflows/check.yml`). Nothing i
 - **Nothing personal in this repository.** It is public. Tests, sample data, pictures and docs use made-up people and places. Commit in
   UTC (`TZ=UTC git commit`), because each commit names the time zone of the computer.
 - **Rules are changed in the web app,** never here. Then both apps count alike.
+- **What the phone does by itself is turned on and off in its native part** (`Switches`), and looked up again right before anything is written. Taking in, loading,
+  copying and deleting go one after the other (`inLine` in `src/collect/collect.ts`). Without both, something came back that was just deleted.
 - **The phone draws it.** Tab bar, titles, menus, switches, sliders, sheets and the glass are those of each system. Before drawing a control,
   look whether `@expo/ui` or `expo-router` has the phone's own. An iPhone looks like an iPhone and Android like Android: on Android there is no
   glass, and colors come from the wallpaper.
@@ -86,7 +88,8 @@ Every push runs lint, tests and build (`.github/workflows/check.yml`). Nothing i
 - No semicolons, single quotes, two spaces. Comments explain why, in plain English.
 - The React Compiler is on, so there is no `useCallback` or `useMemo` for speed alone. They are there where something expensive is worked out
   or an effect needs a steady value.
-- Colors, sizes of text and distances are in `src/ui/theme.ts`, and nowhere else.
+- Colors, sizes of text and distances are in `src/ui/theme.ts`. Only what stands directly on the street map has colors of its own, because that map is
+  light in the dark, too.
 - What React Native can do is not wrapped again. A component exists when two screens need it.
 
 ## Traps

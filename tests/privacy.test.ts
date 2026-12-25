@@ -28,3 +28,16 @@ it('stays out of the backup of the phone in the cloud', () => {
   const swift = readFileSync(join(root, 'modules/traces-collector/ios/SavedFiles.swift'), 'utf8')
   expect(swift.match(/isExcludedFromBackup = true/g)?.length).toBeGreaterThan(0)
 })
+
+it('asks for nothing but what the four switches need', () => {
+  const manifest = readFileSync(join(root, 'modules/traces-collector/android/src/main/AndroidManifest.xml'), 'utf8')
+  const asked = [...manifest.matchAll(/<uses-permission android:name="android\.permission\.([\w.]+)"/g)].map(([, name]) => name).sort()
+  expect(asked).toEqual([
+    'ACCESS_BACKGROUND_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACCESS_MEDIA_LOCATION', 'PACKAGE_USAGE_STATS', 'READ_EXTERNAL_STORAGE', 'READ_MEDIA_IMAGES',
+    'READ_MEDIA_VISUAL_USER_SELECTED', 'RECEIVE_BOOT_COMPLETED', 'health.READ_DISTANCE', 'health.READ_FLOORS_CLIMBED', 'health.READ_HEALTH_DATA_HISTORY', 'health.READ_STEPS',
+  ])
+  const reasons = Object.keys(app.expo.ios.infoPlist).filter(key => key.endsWith('UsageDescription')).sort()
+  expect(reasons).toEqual(['NSHealthShareUsageDescription', 'NSLocationAlwaysAndWhenInUseUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSPhotoLibraryUsageDescription'])
+  // No other app may reach the places.
+  expect(manifest).toMatch(/android:name="\.PlacesReceiver" android:exported="false"/)
+})

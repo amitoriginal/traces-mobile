@@ -15,7 +15,7 @@ paths:
   `adb reverse tcp:8081 tcp:8081`. Don't change code while it walks, or the app loads again in the middle.
 - **iPhone:** `iphone.mjs` runs on GitHub's Mac (`gh workflow run iphone.yml`, or with `-f parts="day map"`). It makes a small Xcode project with Apple's
   UI tests, and `Look.swift` follows the list. The pictures, the report `walk.log` and what the app said are kept for two weeks:
-  `gh run download <number>`.
+  `gh run download <number>`. When the simulator doesn't open the app in time, the walk begins again by itself.
 - **A walk only knows what it is told to look for.** `see` and `gone` make it fail. Everything else is for the eye, so look at the pictures.
 
 ## The page Check

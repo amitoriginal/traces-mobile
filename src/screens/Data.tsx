@@ -35,7 +35,7 @@ const dayOf = (day: DayKey, today: DayKey) => formatDay(day, day.slice(0, 4) ===
 
 /** What to look at when places stopped although they are on. It is different on each kind of phone, and no app can look itself. */
 const WHY_QUIET = Platform.OS === 'ios'
-  ? 'See in the settings of your iPhone whether Traces may always know your location, and whether Background App Refresh is on.'
+  ? 'See in the settings of your iPhone whether Traces may always know your location, and whether Background App Refresh is on. Swiping Traces away can stop it, too, until you open it again.'
   : 'Your phone may have put Traces to sleep. In its settings, under Battery, let Traces run without limits.'
 
 /** One thing the phone can save by itself: a switch, how it stands, and what is missing for it. */
