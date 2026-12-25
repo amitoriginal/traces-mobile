@@ -32,9 +32,15 @@ week next to the app, and compare both, before relying on it.
 
 ## Onto an Android phone
 
-`npx eas-cli build --platform android --profile preview` gives a file to install, also without a paid account. On a Linux computer or a Mac with
-[Android's tools](https://docs.expo.dev/get-started/set-up-your-environment/), `npx expo prebuild --platform android` and
-`cd android && ./gradlew :app:assembleRelease` do the same without any account. On Windows this fails, because some paths get too long.
+To look at it, take the app that GitHub builds: `gh workflow run android.yml`, and then `gh run download`. **Don't put real days into that one:** it is signed with a key
+that everyone knows, so anyone could make an update for it.
+
+For real use, `npx eas-cli build --platform android --profile preview` gives a file to install, signed with a key of its own. That needs the free Expo account and
+nothing paid.
+
+On a Linux computer or a Mac with [Android's tools](https://docs.expo.dev/get-started/set-up-your-environment/), `npx expo prebuild --platform android` and
+`cd android && ./gradlew :app:assembleRelease` build it without any account, with the key that everyone knows unless
+[another one](https://reactnative.dev/docs/signed-apk-android) is set up. On Windows this fails, because some paths get too long.
 
 ## Into the stores, only if other people should have it
 

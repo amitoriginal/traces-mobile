@@ -55,6 +55,7 @@ order of time. A *stop* is the saves in a row at one place, a *spot* a single pl
 | `npm run web` | What the web app has by now that this app doesn't. See [docs/web-app.md](docs/web-app.md) |
 | `node scripts/look/android.mjs [part …]` | Walk through the app on the connected Android phone or emulator |
 | `gh workflow run iphone.yml` | Build the iPhone app on GitHub's Mac, walk through it in a simulator, and keep the pictures for two weeks |
+| `gh workflow run android.yml` | Build the Android app on GitHub and test its native part. The result can be installed, but only to look at it |
 | `node scripts/icons.mjs` | After a new icon in `src/ui/Icon.tsx`, fetch its drawing for Android |
 | `npm run login` | Sign in to Expo, which only the owner does |
 

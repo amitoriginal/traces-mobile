@@ -8,11 +8,25 @@ one night, from 25 to 26 December 2026, while the owner slept. It is in no store
 
 ## Seen in simulators
 
-The walk through the app (`scripts/look/walk.txt`) photographs every screen, light and dark and with double text, with the made-up person and with made-up files
-loaded as someone's own.
+The walk through the app (`scripts/look/walk.txt`) photographs every screen on both phones, light and dark and with double text, with the made-up person and with
+made-up files loaded as someone's own.
 
-- **Android 16, emulator:** every tab and page, naming, the questions for permission, and places written down while the app is open.
-- **iPhone 17 with iOS 26, simulator:** the welcome and the Day tab, with Apple's glass over the street map.
+**On both, an iPhone 17 with iOS 26 and a Pixel 9 with Android 16:**
+
+- Every tab and page, the calendar, the menus, the replay, naming places, areas and days, and notes with the keyboard up.
+- **The rules give the same as on the laptop,** 6,619 lines for the made-up person and 677 for the made-up files, worked out by each phone's own engine. That found one
+  difference, in how an iPhone rounds a half, and it is corrected (`src/engine.ts`).
+- Ten years with 40,927 places take about a second for the first screen, and another second for the diary. A real phone should be faster.
+- Loading a Traces folder through the phone's own picker, with its names and notes.
+
+**Only on the iPhone:** Apple's glass over the street map, and the questions for places, Health and photos.
+
+**Only on Android:**
+
+- **A place was saved while the app was closed.** After a quarter of an hour at another place, Android woke the app and it wrote both down.
+- The questions for places, first while the app is open and then always, for Health Connect with older data, and the way to screen time.
+- Without a connection: the outlines of the countries, a notice, and streets again once it is back.
+- **While it was used for 45 seconds, the app talked to one address:** that of `tiles.openfreemap.org`.
 
 ## Never tried on a real phone, the worst first
 
