@@ -146,7 +146,8 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
       covered={covered}
       still={still}
       onTouch={taps.begin}
-      onPress={point => taps.once(() => press(point))}
+      onMoves={taps.moved}
+      onPress={point => { if (taps.isFirst()) press(point) }}
       onSeen={(view, byHand, isOver) => {
         setSeen(view)
         if (isOver || !settled) setSettled(view)
@@ -170,7 +171,7 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
       {signs.map(({ i, place, others, isOpen, onPress }) => {
         const toLeft = drawn?.boxes[i]?.toLeft ?? false
         return (
-          <Marker key={keyOf(i)} id={keyOf(i)} lngLat={at(place)} anchor={toLeft ? 'right' : 'left'} offset={[toLeft ? DOT / 2 : -DOT / 2, 0]} style={{ zIndex: i + 1 }} onPress={() => taps.once(onPress)}>
+          <Marker key={keyOf(i)} id={keyOf(i)} lngLat={at(place)} anchor={toLeft ? 'right' : 'left'} offset={[toLeft ? DOT / 2 : -DOT / 2, 0]} style={{ zIndex: i + 1 }} onPress={() => { if (taps.isFirst() || !isOpen) onPress() }}>
             <View style={[styles.stop, toLeft && styles.toLeft]}>
               <View
                 style={[styles.stop, toLeft && styles.toLeft]}

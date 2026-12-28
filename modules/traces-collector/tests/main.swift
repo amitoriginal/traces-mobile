@@ -57,6 +57,18 @@ check("and none when only the departure is reported", lines(
   Visit(spot: home, arrived: eight, reported: eight, zone: berlin),
   Visit(spot: home, arrived: nil, left: eight + 35 * 86400, reported: eight + 35 * 86400, zone: berlin)),
   ["2026-12-16T09:00:00+01:00 home", "2027-01-20T09:00:00+01:00 home"])
+let early = Visit(spot: home, arrived: eight, left: ten, reported: ten + 300, zone: berlin)
+check("leaves out what was before places were turned on", [Visits.since(ten + 60, early), Visits.since(eight + 60, early), Visits.since(eight - 60, early), Visits.since(nil, early)]
+  .map { visit in visit.map { "\($0.arrived == nil ? "end only" : "all")" } ?? "nothing" }, ["nothing", "end only", "all", "all"])
+let weekend = OpenVisit(spot: home, since: eight, zone: "Europe/Berlin"), sunday = eight + 40 * 3600
+check("knows whether someone is still there", [
+  Visits.isStillThere(weekend, seen: nil, now: eight + 17 * 3600, metersBetween: meters),
+  Visits.isStillThere(weekend, seen: nil, now: sunday, metersBetween: meters),
+  Visits.isStillThere(weekend, seen: (home, sunday - 600, 50), now: sunday, metersBetween: meters),
+  Visits.isStillThere(weekend, seen: (home, sunday - 600, 5000), now: sunday, metersBetween: meters),
+  Visits.isStillThere(weekend, seen: (office, sunday - 600, 50), now: sunday, metersBetween: meters),
+  Visits.isStillThere(weekend, seen: (office, eight - 600, 50), now: eight + 3600, metersBetween: meters),
+].map { "\($0)" }, ["true", "false", "true", "false", "false", "true"])
 check("knows a ride from another word", ["Car connected", "car disconnected", "Bluetooth OFF", "sleep", "Off to bed"].map { "\(Visits.isRide($0))" },
   ["true", "true", "true", "false", "false"])
 check("says that someone is there now when the arrival is unknown", lines(Visit(spot: home, arrived: nil, reported: ten, zone: berlin)), ["2026-12-16T11:00:00+01:00 home"])

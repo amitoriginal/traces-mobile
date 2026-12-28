@@ -20,7 +20,8 @@ so a map without a connection is never empty.
 - **Taps are worked out here** (`touch.ts`). A button inside a `Marker` gets no taps on Android. The library's own `onPress` works, but takes the
   first marker it finds and not the one on top. On an iPhone the event carries the place of the marker and not of the finger, but the marker is the right one.
 - **One tap gets one answer** (`useTaps.ts`). An iPhone can tell about the same tap twice, for the marker and for the map below it, and the second one opened again what
-  the first had closed. It also tells the map about an old tap when a marker that was tapped changes its size. So nothing is answered without a finger that just came down.
+  the first had closed. It also tells the map about an old tap when a marker that was tapped changes its size. So nothing is answered without a finger that just came down,
+  and nothing after the map began to move. The map waits for a second tap before it tells about the first, and can use up the answer of the next one. So a circle still opens then, and only doesn't close.
 - **Circles stand from their corner** (`anchor="top-left"` with half their size as `offset`). From the middle, Android leaves a circle where it was
   when its size changes.
 - **Each marker has a `zIndex`.** Without it, the iPhone puts the one farther south on top.

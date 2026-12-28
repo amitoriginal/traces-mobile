@@ -21,7 +21,7 @@ export interface Seen { view: View; size: Size }
  * The map below everything. `closest` is how far it zooms in by itself, and `covered` what floats on it. With `still`, one finger
  * scrolls the page and doesn't move the map, as in a list. Two fingers still zoom.
  */
-export function BaseMap({ ref, places, closest, covered, still = false, onSeen, onTouch, onPress, over, children }: {
+export function BaseMap({ ref, places, closest, covered, still = false, onSeen, onTouch, onMoves, onPress, over, children }: {
   ref?: Ref<MapHandle>
   /** Where the map begins. */
   places: Position[]
@@ -32,6 +32,8 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
   onSeen?: (seen: Seen, byHand: boolean, isOver: boolean) => void
   /** A finger came down on the map, or on something that stands there. */
   onTouch?: () => void
+  /** The map begins to move, by hand or by itself. */
+  onMoves?: () => void
   /** The map was tapped, at a point in the map. */
   onPress?: (point: [x: number, y: number]) => void
   /** What lies over the map without being a part of it. */
@@ -107,7 +109,10 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
             compass={false}
             scaleBar={false}
             onPress={({ nativeEvent: { point } }) => onPress?.([point[0], point[1]])}
-            onRegionWillChange={() => { before.current = now.current?.pitch }}
+            onRegionWillChange={() => {
+              before.current = now.current?.pitch
+              onMoves?.()
+            }}
             onRegionIsChanging={event => seen(event, false)}
             onRegionDidChange={event => seen(event, true)}
           >

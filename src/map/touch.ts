@@ -32,6 +32,8 @@ export function oneAnswer() {
   let answered = -Infinity
   return {
     begin: (now: number) => { began = now },
+    /** The map moves now. So the finger did that, and what the map still tells about it is no tap. */
+    moved: () => { answered = Math.max(answered, began) },
     /** Whether this is the first that is heard of the last tap. */
     isFirst: (now: number) => {
       if (answered >= began || now - began > PATIENCE) return false

@@ -43,6 +43,30 @@ enum Visits {
   /// Without an arrival, they are when they lie this close to each other, in meters, and the visit began not too long ago. The app counts
   /// 200 meters as one place, too.
   static let samePlace = 200.0
+  /// A position that is this far off, in meters, says nothing about a place.
+  static let tooRough = 400.0
+
+  /// A report without what was before places were turned on. That was not to be saved, or it was deleted a moment ago, and iOS still knows
+  /// it. Nothing when all of the visit was before.
+  static func since(_ start: Date?, _ visit: Visit) -> Visit? {
+    guard let start else { return visit }
+    if let left = visit.left, left < start { return nil }
+    guard let arrived = visit.arrived, arrived < start else { return visit }
+    var visit = visit
+    visit.arrived = nil
+    return visit
+  }
+
+  /// Whether someone is surely still where the visit began that goes on. iOS reports only some time later that they left, so it must have begun not
+  /// too long ago, or the iPhone was seen there since.
+  static func isStillThere(_ open: OpenVisit, seen: (spot: Spot, at: Date, accuracy: Double)?, now: Date, metersBetween: (Spot, Spot) -> Double) -> Bool {
+    var last = open.since
+    if let seen, seen.at > open.since {
+      if metersBetween(seen.spot, open.spot) > max(samePlace, seen.accuracy) { return false }
+      if (0...tooRough).contains(seen.accuracy) { last = seen.at }
+    }
+    return now.timeIntervalSince(last) < longest
+  }
 
   /// Whether a word is about a ride, such as "Car disconnected". The app reads the same words as its beginning and its end.
   static func isRide(_ word: String) -> Bool { word.range(of: " (connected|disconnected|on|off)$", options: [.regularExpression, .caseInsensitive]) != nil }

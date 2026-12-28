@@ -39,6 +39,9 @@ import java.util.concurrent.TimeUnit
 internal object Places {
   private const val SOURCE = "places"
   private const val STAY = "stay"
+  /** From when on positions count, and when places were turned off the last time. */
+  private const val FROM = "from"
+  private const val STOPPED = "stopped"
   /** How often Android is asked to tell, in milliseconds. In the background it makes half an hour of it for every app. */
   private const val OFTEN = 15 * 60 * 1000L
   /** So long after the last position, Android should have told the next one. */
@@ -63,7 +66,12 @@ internal object Places {
   fun isExact(context: Context) = has(context, Manifest.permission.ACCESS_FINE_LOCATION)
   fun mayAlways(context: Context) = mayWhileOpen(context) && (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || has(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION))
 
+  @Synchronized
   fun start(context: Context) {
+    val store = notes(context)
+    // Android can still know where the phone was before. That was not to be saved, or it was deleted a moment ago. Whoever only allows more now
+    // has places on already.
+    if (!store.contains(FROM)) store.edit(commit = true) { putLong(FROM, maxOf(System.currentTimeMillis() - FRESH, store.getLong(STOPPED, 0))) }
     val often = PeriodicWorkRequestBuilder<PlacesWorker>(15, TimeUnit.MINUTES).build()
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(SOURCE, ExistingPeriodicWorkPolicy.UPDATE, often)
     keepTelling(context)
@@ -74,7 +82,10 @@ internal object Places {
     WorkManager.getInstance(context).cancelUniqueWork(SOURCE)
     managerOf(context)?.removeUpdates(told(context))
     // What comes next is a new beginning, and nobody was at the last place all the time in between.
-    notes(context).edit(commit = true) { clear() }
+    notes(context).edit(commit = true) {
+      clear()
+      putLong(STOPPED, System.currentTimeMillis())
+    }
   }
 
   /** Asks Android to tell where the phone is, from now on. Asked again, it goes on as before. */
@@ -117,6 +128,7 @@ internal object Places {
     // Someone can have turned this off while the phone was still looking.
     if (!isOn(context) || here.accuracy > Stays.TOO_ROUGH) return
     val clock = System.currentTimeMillis()
+    if (!counts(context, here)) return
     val now = Seen(here.latitude, here.longitude, clock - ageOf(here), ZoneId.systemDefault())
     // After a clock that was ahead was set right, nothing would be new until that day came.
     val before = read(context)?.takeIf { it.last <= clock + WRONG_CLOCK }
@@ -126,13 +138,20 @@ internal object Places {
       val moment = SavedFiles.textOf(Instant.ofEpochMilli(line.at), line.zone)
       SavedFiles.add(context, String.format(Locale.ROOT, "%s | %.5f | %.5f", moment, line.lat, line.lon), "places-${moment.take(7)}.txt")
     }
-    val written = stay.written
-    notes(context).edit(commit = true) { putString(STAY, "${written.lat} ${written.lon} ${written.at} ${written.zone.id} ${stay.last} ${stay.zone.id} ${stay.accuracy}") }
+    val written = stay?.written ?: return
+    notes(context).edit(commit = true) { putString(STAY, "${written.lat} ${written.lon} ${written.at} ${written.zone.id} ${stay.last} ${stay.zone.id}") }
+  }
+
+  /** Whether a position is from the time since places were turned on. A clock that was ahead then says nothing. */
+  private fun counts(context: Context, here: Location): Boolean {
+    val clock = System.currentTimeMillis()
+    val from = notes(context).getLong(FROM, 0)
+    return from > clock || clock - ageOf(here) >= from
   }
 
   private fun read(context: Context): Stay? {
     val parts = notes(context).getString(STAY, null)?.split(" ") ?: return null
-    return runCatching { Stay(Seen(parts[0].toDouble(), parts[1].toDouble(), parts[2].toLong(), ZoneId.of(parts[3])), parts[4].toLong(), ZoneId.of(parts[5]), parts[6].toFloat()) }.getOrNull()
+    return runCatching { Stay(Seen(parts[0].toDouble(), parts[1].toDouble(), parts[2].toLong(), ZoneId.of(parts[3])), parts[4].toLong(), ZoneId.of(parts[5])) }.getOrNull()
   }
 
   private fun managerOf(context: Context) = context.getSystemService(LocationManager::class.java)
@@ -156,7 +175,7 @@ internal object Places {
     val manager = managerOf(context) ?: return null
     val all = known(manager).filter(manager::isProviderEnabled)
     val sources = if (withSatellites) all else all.filter { it != LocationManager.GPS_PROVIDER }.ifEmpty { all }
-    fun last() = all.mapNotNull(manager::getLastKnownLocation).filter { it.accuracy <= Stays.TOO_ROUGH }
+    fun last() = all.mapNotNull(manager::getLastKnownLocation).filter { it.accuracy <= Stays.TOO_ROUGH && counts(context, it) }
     last().filter { ageOf(it) < FRESH && it.accuracy <= EXACT }.minByOrNull { it.accuracy }?.let { return it }
 
     val answers = Channel<Location?>(Channel.UNLIMITED)

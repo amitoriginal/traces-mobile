@@ -13,8 +13,6 @@ public final class Places: NSObject, CLLocationManagerDelegate {
   public static let shared = Places()
 
   static let source = "places"
-  /// A position that is this far off, in meters, says nothing about a place.
-  private static let tooRough: CLLocationAccuracy = 400
   /// A position of this age, in seconds, is still where the iPhone is.
   private static let recent: TimeInterval = 2 * 60
   /// How long the iPhone may look for its position while someone waits for it, and in an automation, which may take no longer.
@@ -22,6 +20,8 @@ public final class Places: NSObject, CLLocationManagerDelegate {
 
   private let manager = CLLocationManager()
   private let openVisit = Switches.folder.appendingPathComponent("visit.json")
+  /// An empty file, made when places were turned on. Its time says since when. Like a switch, it can be seen before the iPhone was unlocked.
+  private let started = Switches.folder.appendingPathComponent("places since")
   /// Those who wait for a position, by a number of their own.
   private var waiting: [Int: CheckedContinuation<CLLocation?, Never>] = [:]
   private var asked = 0
@@ -50,12 +50,19 @@ public final class Places: NSObject, CLLocationManagerDelegate {
     writeReports()
   }
 
-  func start() { manager.startMonitoringVisits() }
+  func start() {
+    // Whoever only allows more now has places on already.
+    if startedAt == nil { try? Data().write(to: started, options: .noFileProtection) }
+    manager.startMonitoringVisits()
+  }
+
+  private var startedAt: Date? { try? FileManager.default.attributesOfItem(atPath: started.path)[.creationDate] as? Date }
 
   func stop() {
     manager.stopMonitoringVisits()
     reports = []
     try? FileManager.default.removeItem(at: openVisit)
+    try? FileManager.default.removeItem(at: started)
   }
 
   /// iOS asks in two steps: first for the time while the app is open, and only then for always.
@@ -65,7 +72,7 @@ public final class Places: NSObject, CLLocationManagerDelegate {
 
   /// Saves the place where the iPhone is now, when someone opens the app.
   func saveNow() async throws {
-    guard isOn, let here = await locate(for: Self.patience), here.horizontalAccuracy <= Self.tooRough else { return }
+    guard isOn, let here = await locate(for: Self.patience), here.horizontalAccuracy <= Visits.tooRough else { return }
     // Someone can have turned this off while the iPhone was still looking.
     guard isOn else { return }
     try SavedFiles.add([Line(spot: here.spot, at: here.timestamp, zone: .current)])
@@ -82,26 +89,27 @@ public final class Places: NSObject, CLLocationManagerDelegate {
   }
 
   private func placeNow(for word: String) async -> Spot? {
-    let isGood = { (here: CLLocation) in here.horizontalAccuracy <= Self.tooRough && here.timestamp.timeIntervalSinceNow > -Self.recent }
+    let isGood = { (here: CLLocation) in here.horizontalAccuracy <= Visits.tooRough && here.timestamp.timeIntervalSinceNow > -Self.recent }
     // In a car, a position of some minutes ago is kilometers away, so the iPhone is asked first.
     if let found = await locate(for: Self.hurry), isGood(found) { return found.spot }
     let last = await MainActor.run { manager.location }
     if let last, isGood(last) { return last.spot }
-    // iOS reports when someone leaves, but only some time later. So whoever says "sleep" is still where they arrived today, unless the
-    // iPhone was seen somewhere else since. Whoever leaves a car isn't.
-    guard !Visits.isRide(word), let open = try? readOpenVisit(), -open.since.timeIntervalSinceNow < Visits.longest else { return nil }
-    if let last, last.timestamp > open.since, Self.meters(last.spot, open.spot) > max(Visits.samePlace, last.horizontalAccuracy) { return nil }
-    return open.spot
+    // Whoever says "sleep" is still where they arrived in the last 18 hours, or where the iPhone was seen since. Whoever leaves a car isn't.
+    guard !Visits.isRide(word), let open = try? readOpenVisit() else { return nil }
+    let seen = last.map { (spot: $0.spot, at: $0.timestamp, accuracy: $0.horizontalAccuracy) }
+    return Visits.isStillThere(open, seen: seen, now: Date(), metersBetween: Self.meters) ? open.spot : nil
   }
 
   // MARK: What iOS reports
 
   public func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
     guard isOn, isExact else { return }
-    reports.append(Visit(
-      spot: Spot(lat: visit.coordinate.latitude, lon: visit.coordinate.longitude), isExact: visit.horizontalAccuracy <= Self.tooRough,
+    let report = Visit(
+      spot: Spot(lat: visit.coordinate.latitude, lon: visit.coordinate.longitude), isExact: visit.horizontalAccuracy <= Visits.tooRough,
       arrived: visit.arrivalDate == .distantPast ? nil : visit.arrivalDate, left: visit.departureDate == .distantFuture ? nil : visit.departureDate,
-      reported: Date(), zone: .current))
+      reported: Date(), zone: .current)
+    guard let counted = Visits.since(startedAt, report) else { return }
+    reports.append(counted)
     writeReports()
   }
 

@@ -7,6 +7,8 @@ export function useTaps() {
   const [taps] = useState(oneAnswer)
   return {
     begin: () => taps.begin(performance.now()),
-    once: (answer: () => void) => { if (Platform.OS !== 'ios' || taps.isFirst(performance.now())) answer() },
+    moved: taps.moved,
+    /** Asked before anything else, because it also remembers that this tap has its answer now. */
+    isFirst: () => Platform.OS !== 'ios' || taps.isFirst(performance.now()),
   }
 }

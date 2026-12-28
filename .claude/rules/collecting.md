@@ -26,6 +26,11 @@ native part (`Switches`), because it runs while the app is closed.
   on came too late for it. The switch then looked off although it was on.
 - **Taking in, loading, copying and deleting go through `inLine`.** Whoever deleted everything while the phone still looked for its position got all steps and photos back.
 - **What Health and the photos answer is awaited outside of `inLine`,** and no longer than five minutes. A phone that never answers would otherwise keep everyone from deleting their data.
+  Only the waiting ends (`read`). What was asked goes on and is stored whenever it comes, or a phone with very many photos would begin anew each time and never get any.
+- **An answer counts only for the time in which it was asked** (`turns`). Whoever deleted everything and turned steps on again while Health still answered would keep a few days instead of all.
+- **Nothing from before places were turned on is written** (`counts` in `Places.kt`, `Visits.since`). Both phones still know the last place, also after it was deleted here.
+- **Only a position exact to 200 meters begins a stay** (`Stays.PLACE`). Every later line copies the first one, so a rough one put a whole night next door.
+- **A backup is known once its folder was loaded, but not for whoever picks it by itself** (`byItself`). Otherwise the names of an older one could never get in any more.
 - **Without an arrival, a visit only goes on for 18 hours** (`Visits.next`). An iPhone that was off for weeks and wakes at home would otherwise fill all of them with days at home.
 - **Android has to be told how exactly it should look** (`QUALITY_BALANCED_POWER_ACCURACY` in `keepTelling`). Since Android 12 it otherwise looks as roughly as it can.
 - **A switch is looked up again after every wait,** right before something is written, in Swift, Kotlin and TypeScript.
@@ -49,7 +54,9 @@ native part (`Switches`), because it runs while the app is closed.
 - `modules/traces-collector/tests/main.swift` goes through visits as iOS reports them. It needs only Swift, and runs on GitHub with every push.
 - Everything else in Swift is only compiled on GitHub's Mac (`gh workflow run iphone.yml`). Nobody can make a visit happen in a simulator, so the first real iPhone has to show
   that it works.
-- An emulator shows whether places come without anyone opening the app: close the app, `adb shell am kill io.github.amitoriginal.traces`, `adb emu geo fix <lon> <lat>`,
-  and look into `files/Traces` after half an hour.
+- An emulator shows whether places come without anyone opening the app: close the app, `adb shell am kill io.github.amitoriginal.traces`, move it, and look into
+  `files/Traces` after half an hour. `adb emu geo fix <lon> <lat>` alone doesn't move it while the app is closed, because only satellites are told and Android repeats the old
+  position. So give its own source new ones every 30 seconds: `appops set 0 android:mock_location allow`, `cmd location providers add-test-provider fused`, then
+  `set-test-provider-enabled fused true` and `set-test-provider-location fused --location <lat>,<lon>`. `remove-test-provider fused` ends it.
 - A new permission needs its reason in `app.json` or `AndroidManifest.xml`, a row in [docs/phones.md](../../docs/phones.md), and words on the Data tab for when it is
   refused.

@@ -6,6 +6,9 @@ type Part = string | File | Directory
 const pathOf = (parts: Part[]) => join(...parts.map(part => (typeof part === 'string' ? part : part.path)))
 
 export class File {
+  /** What the person of the test picks as single files. */
+  static picked: string[] | undefined
+  static async pickFileAsync() { return File.picked ? { canceled: false, result: File.picked.map(path => new File(path)) } : { canceled: true, result: null } }
   readonly path: string
   constructor(...parts: Part[]) { this.path = pathOf(parts) }
   get name() { return basename(this.path) }

@@ -6,13 +6,14 @@ export const phone = {
   access: {} as Partial<Record<Source, Access>>,
   steps: [] as StepsOfDay[],
   photos: [] as string[],
-  /** From which moment on photos were asked for, each time. */
+  /** From which moment on photos and steps were asked for, each time. */
   photosSince: [] as number[],
+  stepsSince: [] as number[],
   /** What is turned on. */
   on: new Set<Source>(),
   placesSaved: 0,
   /** What a test does while the phone still looks for its position, or for steps. */
-  meanwhile: {} as { place?: () => Promise<void>; steps?: () => Promise<void> },
+  meanwhile: {} as { place?: () => Promise<void>; steps?: () => Promise<void>; photos?: () => Promise<void> },
 }
 
 /** Instead of the native part, which only a phone has. */
@@ -27,13 +28,17 @@ export default {
     await phone.meanwhile.place?.()
     if (phone.on.has('places')) phone.placesSaved++
   },
-  readSteps: async () => {
+  readSteps: async (from: number) => {
+    phone.stepsSince.push(from)
+    const found = phone.steps
     await phone.meanwhile.steps?.()
-    return phone.steps
+    return found
   },
   readPhotos: async (since: number) => {
     phone.photosSince.push(since)
-    return phone.photos
+    await phone.meanwhile.photos?.()
+    // As on Android, which stops reading once the switch is off.
+    return phone.on.has('photos') ? phone.photos : []
   },
   addListener: () => ({ remove: () => {} }),
 }

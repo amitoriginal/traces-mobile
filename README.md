@@ -9,7 +9,7 @@ It is the same Traces as on the web: a day you can replay on a map, a diary that
 and patterns that admit it when they don't have enough days. New is that the phone collects the days itself, and that it is a real app: with
 Apple's own glass on an iPhone, and in the colors of your wallpaper on Android.
 
-> **It isn't in any store.** It was built in one night in December 2026 and has seen simulators and made-up people, but no real phone yet.
+> **It isn't in any store.** It was built in a few days in December 2026 and has seen simulators and made-up people, but no real phone yet.
 > [What works and what was never tried](docs/status.md) is written down honestly, the worst first.
 
 ## What it saves by itself

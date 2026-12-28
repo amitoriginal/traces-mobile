@@ -38,3 +38,12 @@ it('takes no quiet days at home for a mistake on a phone that only tells when so
   // On the way to work, iOS hasn't reported yet that the weekend at home is over.
   expect(quietDays(elsewhere, TODAY, LONG_AGO, true, NOON - 3 * 3_600_000)).toBeUndefined()
 })
+
+it('also notices it for someone who only ever looks in briefly', () => {
+  const [early, late] = [Date.parse(`${TODAY}T08:05:00Z`), NOON]
+  const briefly = [save('2026-11-29'), save('2026-12-07', OFFICE), save(TODAY)]
+  expect(quietDays(briefly, TODAY, LONG_AGO, true, early)).toEqual({ from: '2026-11-30', to: '2026-12-06' })
+  expect(quietDays(briefly, TODAY, LONG_AGO, true, late)).toEqual({ from: '2026-12-08', to: '2026-12-15' })
+  // Once places come in again, what was missed long ago is no news.
+  expect(quietDays([save('2026-11-29'), save('2026-12-07', OFFICE), save('2026-12-08'), save(TODAY, OFFICE)], TODAY, LONG_AGO, true, early)).toBeUndefined()
+})

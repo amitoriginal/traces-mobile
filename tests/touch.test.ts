@@ -47,3 +47,14 @@ it('one tap gets one answer, also when the phone tells about it twice or much la
   taps.begin(2000)
   expect(taps.isFirst(9000)).toBe(false)
 })
+
+it('takes a finger that moves the map for no tap', () => {
+  const taps = oneAnswer()
+  // A double tap zooms in, and the circle that was chosen goes away. An iPhone then tells about an old tap.
+  taps.begin(2000)
+  taps.begin(2200)
+  taps.moved()
+  expect(taps.isFirst(2700)).toBe(false)
+  taps.begin(3000)
+  expect(taps.isFirst(3080)).toBe(true)
+})

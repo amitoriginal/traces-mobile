@@ -38,11 +38,31 @@ export const placesSince = async () => (await db.meta.get(NOTES.since))?.value
 
 /** Health or thousands of photos can take long, in milliseconds. After this, the Data tab says that it didn't work, and nothing waits any more. */
 const PATIENCE = 5 * 60_000
-/** A phone that never answers would keep every later round from beginning. */
+/** A phone that never answers would keep every later round from beginning. Only the waiting ends, and not the work. */
 function inTime<T>(answer: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>
   const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error('The phone gave no answer')), PATIENCE) })
   return Promise.race([answer, late]).finally(() => clearTimeout(timer))
+}
+
+/** How often each switch was turned. An answer of the phone belongs to the time in which it was asked, and not to what came after. */
+const turns: Partial<Record<Source, number>> = {}
+const turned = (source: Source) => { turns[source] = (turns[source] ?? 0) + 1 }
+
+type Slow = 'steps' | 'photos'
+const reading: Partial<Record<Slow, { turn: number | undefined; work: Promise<void> }>> = {}
+/**
+ * Reads what can take minutes. When that is longer than anyone waits, it still goes on, and is stored whenever it is there. Until then
+ * nothing asks for the same again, or a phone with very many photos would begin anew each time and never come to an end.
+ */
+function read(source: Slow, take: (isWanted: () => boolean) => Promise<void>): Promise<void> {
+  const turn = turns[source]
+  const before = reading[source]
+  if (before && before.turn === turn) return inTime(before.work)
+  const isWanted = () => collector.isOn(source) && turns[source] === turn
+  const work = take(isWanted).then(() => tell(source, false)).finally(() => { if (reading[source]?.work === work) delete reading[source] })
+  reading[source] = { turn, work }
+  return inTime(work)
 }
 
 const allows = (access: Access) => access === 'granted' || access === 'partly'
@@ -73,15 +93,15 @@ const ownFiles = () => ownFolder().list().filter((item): item is File => item in
 const takeFiles = () => loadFiles(ownFiles().map(readable))
 
 /** Reads what is new, and then stores it in line. */
-async function takeSteps() {
+async function takeSteps(isWanted: () => boolean) {
   const now = new Date()
   const today = toDayKey(now)
   const hasRead = (await db.meta.get(NOTES.steps))?.value !== undefined
   const from = (hasRead ? stepsFrom(await db.days.toArray(), today) : undefined) ?? FIRST_STEPS
-  const days = recordsOf(await inTime(collector.readSteps(Date.parse(`${from}T00:00:00`), now.getTime())), today)
+  const days = recordsOf(await collector.readSteps(Date.parse(`${from}T00:00:00`), now.getTime()), today)
   await inLine(async () => {
-    // Years of steps take a while, and someone can turn them off again meanwhile.
-    if (!days.length || !collector.isOn('steps')) return
+    // Years of steps take a while, and someone can turn them off meanwhile, or delete everything and turn them on again.
+    if (!days.length || !isWanted()) return
     await db.transaction('rw', db.days, db.meta, async () => {
       const known = await db.days.bulkGet(days.map(d => d.date))
       await db.days.bulkPut(mergeDays(known.filter(d => d !== undefined), days))
@@ -90,15 +110,15 @@ async function takeSteps() {
   })
 }
 
-async function takePhotos() {
+async function takePhotos(isWanted: () => boolean) {
   const now = new Date()
   const access = sources.get().photos?.access
   const [last = '', allowed] = (await db.meta.get(NOTES.photos))?.value.split(' ') ?? []
   // Whoever picks more photos, or allows all of them, brings old ones into sight. Otherwise only new ones are read.
   const isAll = access === 'granted' && allowed === access
-  const lines = await inTime(collector.readPhotos(isAll ? Date.parse(last) - DAY : 0))
+  const lines = await collector.readPhotos(isAll ? Date.parse(last) - DAY : 0)
   await inLine(async () => {
-    if (!collector.isOn('photos')) return
+    if (!isWanted()) return
     // They go through the same reader as a file of a shortcut, because it knows when two photos are the same one.
     if (lines.length) await loadFiles([{ name: PHOTOS_FILE, size: lines.length, text: async () => lines.join('\n') }], { again: true })
     await remember(NOTES.photos, `${now.toISOString()} ${access}`)
@@ -122,18 +142,21 @@ async function keepEntries() {
   await backupSaved(savedAt)
 }
 
+/** Whether it worked, for the Data tab. */
+function tell(what: Source | 'files' | 'names', failed: boolean) {
+  if (what === 'files' || what === 'names') return
+  const state = sources.get()[what]
+  if (state && (state.failed ?? false) !== failed) set(what, { ...state, failed })
+}
+
 /** One thing that fails stops nothing else. The Data tab says it of a source. */
 async function attempt(what: Source | 'files' | 'names', work: () => Promise<unknown>) {
-  const tell = (failed: boolean) => {
-    const state = what === 'files' || what === 'names' ? undefined : sources.get()[what]
-    if (state && (state.failed ?? false) !== failed) set(what as Source, { ...state, failed })
-  }
   try {
     await work()
-    tell(false)
+    tell(what, false)
   } catch (error) {
     console.error(`Taking in ${what} failed`, error)
-    tell(true)
+    tell(what, true)
   }
 }
 
@@ -153,8 +176,8 @@ async function round() {
     await attempt('names', keepEntries)
   })
   await Promise.all([
-    ...(can('steps') ? [attempt('steps', takeSteps)] : []),
-    ...(can('photos') ? [attempt('photos', takePhotos)] : []),
+    ...(can('steps') ? [attempt('steps', () => read('steps', takeSteps))] : []),
+    ...(can('photos') ? [attempt('photos', () => read('photos', takePhotos))] : []),
     ...(writing.length ? [Promise.all(writing).then(() => inLine(() => attempt('files', takeFiles)))] : []),
   ])
 }
@@ -181,7 +204,10 @@ export function takeIn(): Promise<void> {
 export async function turnOn(source: Source) {
   await collector.ask(source)
   // Whoever only allows more now has them on already.
-  if (source === 'places' && !collector.isOn(source)) await remember(NOTES.since, toDayKey(new Date()))
+  if (!collector.isOn(source)) {
+    turned(source)
+    if (source === 'places') await remember(NOTES.since, toDayKey(new Date()))
+  }
   await collector.turn(source, true)
   await lookUp()
   await takeIn()
@@ -189,6 +215,7 @@ export async function turnOn(source: Source) {
 
 /** Everything that was saved until now stays. */
 export async function turnOff(source: Source) {
+  turned(source)
   await collector.turn(source, false)
   await lookUp()
 }
@@ -221,9 +248,9 @@ const meetBackups = async (savedAt: string[]) => remember(NOTES.backups, [...new
  * both together. Later on they are older ones again, or a name that was deleted here would come back every time.
  *
  * Gives the files to load, and which backups are new here. Those that are known stay out, because the rules take only the newest of all, and
- * that can be a copy of this very phone, in a folder of its own next to the others.
+ * that can be a copy of this very phone, in a folder of its own next to the others. Whoever picks a known one by itself wants just that one.
  */
-async function makeRoomForNames<F extends { name: string; text: () => Promise<string> }>(files: F[]) {
+async function makeRoomForNames<F extends { name: string; text: () => Promise<string> }>(files: F[], byItself: boolean) {
   const met = await metBackups()
   const savedAt = new Map<F, string>()
   for (const file of files.filter(file => fileKind(file.name) === 'backup')) {
@@ -231,22 +258,24 @@ async function makeRoomForNames<F extends { name: string; text: () => Promise<st
     if (found) savedAt.set(file, found)
   }
   const unmet = [...savedAt.values()].filter(moment => !met.includes(moment))
-  if (!unmet.length) return { files, unmet }
+  const wanted = unmet.length || !byItself ? unmet : [...savedAt.values()]
+  if (!wanted.length) return { files, unmet }
   await db.transaction('rw', db.meta, () => db.meta.delete('backupSavedAt'))
-  return { files: files.filter(file => !met.includes(savedAt.get(file) ?? '')), unmet }
+  return { files: files.filter(file => !savedAt.has(file) || wanted.includes(savedAt.get(file)!)), unmet }
 }
 
-async function load(pick: () => Promise<File[] | undefined>, again = false) {
+async function load(pick: () => Promise<File[] | undefined>, { again = false, byItself = false }) {
   const files = (await pick())?.map(readable)
   if (!files) return
   progress.set({ done: 0, total: files.length, storing: false })
   loading.set({ status: 'reading' })
   try {
     const result = await inLine(async () => {
-      const { files: toLoad, unmet } = await makeRoomForNames(files)
+      const { files: toLoad, unmet } = await makeRoomForNames(files, byItself)
       const result = await loadFiles(toLoad, { again, onProgress: progress.set })
-      // Older ones next to it are known now, too. They would only bring back what was deleted since.
-      if (result.backup?.used) await meetBackups(unmet)
+      // Older ones next to it are known now, too. They would only bring back what was deleted since. The one that was used can be missing among
+      // them, when it came from iCloud only a moment later.
+      if (result.backup?.used) await meetBackups([...unmet, result.backup.savedAt])
       await attempt('names', keepEntries)
       return result
     })
@@ -264,8 +293,9 @@ const pickFolder = () => Directory.pickDirectoryAsync().catch(() => undefined)
  * Files that shortcuts or another phone have saved. `again` reads those too that haven't changed. The web app takes a file that isn't in
  * the folder for a deleted one, and here that would be all files of this phone, so nobody says that this folder is everything.
  */
-export const loadFolder = (again = false) => load(async () => { const folder = await pickFolder(); return folder && filesIn(folder) }, again)
-export const loadSingle = () => load(async () => { const picked = await File.pickFileAsync({ multipleFiles: true }); return picked.canceled ? undefined : picked.result })
+export const loadFolder = (again = false) => load(async () => { const folder = await pickFolder(); return folder && filesIn(folder) }, { again })
+/** Whoever picks single files wants what is in them, also when it was read before. */
+export const loadSingle = () => load(async () => { const picked = await File.pickFileAsync({ multipleFiles: true }); return picked.canceled ? undefined : picked.result }, { again: true, byItself: true })
 
 /**
  * Writes all that this phone has saved by itself into a folder that the person picks, as plain files. Another phone can load them.
@@ -309,7 +339,10 @@ export async function saveCopy(): Promise<string | undefined> {
 /** Everything goes: the files that the phone wrote, what is stored, and the saving itself. */
 export async function forgetEverything() {
   // The switches come first, so whatever goes on at this moment writes nothing any more.
-  for (const source of SOURCES) await collector.turn(source, false)
+  for (const source of SOURCES) {
+    turned(source)
+    await collector.turn(source, false)
+  }
   await inLine(async () => {
     // Then the files, because the storage would be filled from them again.
     for (const file of ownFiles()) file.delete()

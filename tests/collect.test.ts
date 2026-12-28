@@ -5,9 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { toDayKey } from '@web/data/dates'
 import { db, nameSpot, readNames, readStored, writeNote } from '@web/data/db'
 import { parseBackup, toBackupText } from '@web/data/entries'
-import { forgetEverything, keepTakingIn, loadFolder, loading, placesSince, saveCopy, sources, takeIn, turnOff, turnOn } from '../src/collect/collect'
+import { forgetEverything, keepTakingIn, loadFolder, loading, loadSingle, placesSince, saveCopy, sources, takeIn, turnOff, turnOn } from '../src/collect/collect'
 import { phone } from './collector'
-import { Directory } from './files'
+import { Directory, File } from './files'
 import { AppState, Platform } from './phone'
 
 const SAVE = '2026-12-16T08:00:00+01:00 | 48.20820 | 16.37380'
@@ -27,8 +27,9 @@ const elsewhere = (savedAt: string) => ({
 })
 
 beforeEach(async () => {
-  Object.assign(phone, { folder: folder(), access: {}, steps: [], photos: [], photosSince: [], on: new Set(), placesSaved: 0, meanwhile: {} })
+  Object.assign(phone, { folder: folder(), access: {}, steps: [], photos: [], photosSince: [], stepsSince: [], on: new Set(), placesSaved: 0, meanwhile: {} })
   Directory.picked = undefined
+  File.picked = undefined
   Platform.OS = 'ios'
   await forgetEverything()
   loading.set({ status: 'idle' })
@@ -281,15 +282,20 @@ it('brings nothing back that is deleted while the app takes in', async () => {
   }
 })
 
-it('goes on without Health when it never answers, and says so after a while', async () => {
-  // Only the long wait is cut short. Everything else keeps its own time.
-  let giveUp = () => {}
+/** Only the long wait is cut short. Everything else keeps its own time. */
+function impatient() {
+  const waits: (() => void)[] = []
   const real = globalThis.setTimeout
   const clock = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((act: () => void, after?: number) => {
     if ((after ?? 0) < 60_000) return real(act, after)
-    giveUp = act
+    waits.push(act)
     return 0
   }) as never)
+  return { waits, giveUp: () => waits.splice(0).forEach(act => act()), clock }
+}
+
+it('goes on without Health when it never answers, and says so after a while', async () => {
+  const { giveUp, clock } = impatient()
   try {
     phone.meanwhile.steps = () => new Promise(() => {})
     phone.access.steps = 'granted'
@@ -305,6 +311,84 @@ it('goes on without Health when it never answers, and says so after a while', as
   } finally {
     clock.mockRestore()
   }
+})
+
+it('stores photos that take longer than anyone waits, and reads them only once', async () => {
+  const { waits, giveUp, clock } = impatient()
+  try {
+    let answer = () => {}
+    phone.photos = ['2026-12-14T12:00:00+01:00 | 48.21000 | 16.36000']
+    phone.meanwhile.photos = () => new Promise(resolve => { answer = resolve })
+    phone.access.photos = 'granted'
+    phone.on.add('photos')
+    for (let opened = 0; opened < 3; opened++) {
+      const round = takeIn()
+      await expect.poll(() => waits.length).toBe(1)
+      giveUp()
+      await round
+      expect(sources.get().photos).toMatchObject({ failed: true })
+    }
+    expect(phone.photosSince).toEqual([0])
+    answer()
+    await expect.poll(() => sources.get().photos?.failed).toBe(false)
+    expect(await db.points.count()).toBe(1)
+    phone.meanwhile = {}
+    await takeIn()
+    expect(phone.photosSince).toHaveLength(2)
+    expect(phone.photosSince[1]).toBeGreaterThan(0)
+  } finally {
+    clock.mockRestore()
+  }
+})
+
+it('takes no answer from before everything was deleted for one of the time after it', async () => {
+  let answer = () => {}
+  phone.access = { steps: 'granted', photos: 'granted' }
+  phone.on.add('steps').add('photos')
+  phone.steps = [{ date: '2026-12-15', steps: 6540 }]
+  phone.meanwhile.steps = () => new Promise(resolve => { answer = resolve })
+  let answerPhotos = () => {}
+  phone.meanwhile.photos = () => new Promise(resolve => { answerPhotos = resolve })
+  const round = takeIn()
+  await expect.poll(() => [phone.stepsSince.length, phone.photosSince.length]).toEqual([1, 1])
+  const [oldSteps, oldPhotos] = [answer, answerPhotos]
+  await forgetEverything()
+  phone.meanwhile = {}
+  const again = Promise.all([turnOn('steps'), turnOn('photos')])
+  await expect.poll(() => phone.on.size).toBe(2)
+  oldSteps()
+  oldPhotos()
+  await Promise.all([round, again])
+  // Both are asked for from the very beginning again, and not only from the end of the old answer.
+  expect(phone.photosSince.slice(0, 2)).toEqual([0, 0])
+  expect(phone.stepsSince[1]).toBe(phone.stepsSince[0])
+})
+
+it('takes the names of a file that someone picks by itself, although a newer one lay next to it before', async () => {
+  const library = elsewhere('2026-12-20T10:00:00.000Z')
+  const office = toBackupText({ areaNames: [], spotNames: [{ id: '48.20820,16.37380', lat: 48.2082, lon: 16.3738, name: 'Office' }], dayNotes: [], tripNames: [], skipped: [] } as never, '2026-12-22T10:00:00.000Z')
+  Directory.picked = folder({ ...library, 'backup 2.json': office })
+  await loadFolder()
+  expect(await names()).toEqual(['Office'])
+  File.picked = [join(Directory.picked, 'backup.json')]
+  await loadSingle()
+  expect(await names()).toEqual(['Library', 'Office'])
+})
+
+it('reads the places next to a new backup, also after one that opened only at the second try', async () => {
+  Directory.picked = folder(elsewhere('2026-11-30T10:00:00.000Z'))
+  const { text } = File.prototype
+  let tries = 0
+  File.prototype.text = function (this: File) { return this.name === 'backup.json' && !tries++ ? Promise.reject(new Error('It is still in iCloud')) : text.call(this) }
+  try {
+    await loadFolder()
+  } finally {
+    File.prototype.text = text
+  }
+  expect(await names()).toEqual(['Library'])
+  Directory.picked = folder({ ...elsewhere('2026-12-02T10:00:00.000Z'), 'places-2026-10.txt': '2026-10-03T09:00:00+02:00 | 47.07070 | 15.43950\n' })
+  await loadFolder()
+  expect((await db.points.toArray()).map(p => p.day).sort()).toEqual(['2026-10-03', '2026-11-03'])
 })
 
 it('leaves alone what someone put next to its files', async () => {

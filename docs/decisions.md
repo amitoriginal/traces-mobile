@@ -80,6 +80,8 @@ automations that everyone has to build by hand. They still work, and their files
 Android reports visits only through Google's own services. So the app asks Android itself to tell it the position every 15 minutes. That reaches the app while it is closed, too,
 and Android makes half an hour of it for every app in the background. `Stays.kt` turns the positions into the few lines that say something: when someone was first and
 last seen at a place, and every three hours that they are still there. A stop of less than half an hour can be missed.
+Only a position that is exact to 200 meters can say that someone is at another place. A rougher one can only say that they haven't moved. Where a phone never knows it better,
+nothing is written, instead of a place next door.
 
 Work that repeats every 15 minutes makes sure that Android still tells, and asks for the position itself when nothing came for 40 minutes. At first there was only this work. But
 Android gives an app that nobody opened for some days only a few turns a day for it, and nobody opens an app every day that collects by itself. A review found that in
@@ -95,7 +97,7 @@ Apple lets an app show how long others were used, but not take the numbers. A sh
 **Save screen time** takes one day, and **Save a moment** takes a word such as `sleep` or `Car connected` from any automation. They work while Traces is
 closed, and no file has to be saved to a folder any more. Android lets the person allow it, so no shortcut is needed there.
 
-**A moment never gets an old place.** It asks for a position, or takes one of the last two minutes, or the visit that iOS says still goes on, if that began today. Never that visit for the end or the beginning
+**A moment never gets an old place.** It asks for a position, or takes one of the last two minutes, or the visit that iOS says still goes on, if that began in the last 18 hours or the iPhone was seen there since. Never that visit for the end or the beginning
 of a ride, because iOS reports a departure only later, and the car would stand at the place it left. When none of these is certain, the shortcut says so and nothing is written. The last known place would put a night in a hotel into the bed at home.
 
 ## Each phone keeps its own look

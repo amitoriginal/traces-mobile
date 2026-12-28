@@ -83,7 +83,8 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
       covered={covered}
       still={still}
       onTouch={taps.begin}
-      onPress={point => taps.once(() => press(point))}
+      onMoves={taps.moved}
+      onPress={point => { if (taps.isFirst()) press(point) }}
       onSeen={(now, _, isOver) => {
         setSeen(now)
         if (!isOver && settled) return
@@ -95,7 +96,8 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
       {({ complete }) => (
         <Circles
           {...{ bubbles, color, chosen, covered, seen, widths, nameHeight, sizeOf, press }}
-          onChoose={bubble => taps.once(() => choose(bubble))}
+          // The map can tell about the tap before only now, and use up the answer of this one. A circle still opens then, and only doesn't close.
+          onChoose={bubble => { if (taps.isFirst() || bubble.id !== chosen) choose(bubble) }}
           named={bubbles.filter((b, i) => b.ownName || b.id === chosen || (i < MOST_NAMES && b.kind === 'area' && !complete))}
           onWidth={(id, width) => setWidths(now => (now[id] === width ? now : { ...now, [id]: width }))}
         />
