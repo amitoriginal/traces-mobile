@@ -3,8 +3,16 @@
 Last updated on 28 December 2026. Correct this file whenever something below changes.
 
 Everything the web app can do is built, for iPhone and Android, and the phone collects its data by itself. **No real phone has run it yet.** It was built
-from 25 to 28 December 2026. Two independent reviews then looked for mistakes, one in the data and one in the screens, and once more at what was corrected. It is in no store, and installing it on an iPhone needs an account that only the owner can open
+from 25 to 28 December 2026. Two independent reviews then looked for mistakes, one in the data and one in the screens, and twice more at what was corrected. It is in no store, and installing it on an iPhone needs an account that only the owner can open
 ([install.md](install.md)).
+
+**Two things are open right now:**
+
+- **The newest corrections were not seen on an iPhone yet,** not even in a simulator: titles that stay readable when the phone turns dark, a second tap that closes a circle on
+  the map, and what the last review found about places. A run on GitHub's Mac was started for commit `ac056ac`
+  ([its result](https://github.com/amitoriginal/traces-mobile/actions/runs/52320961424)), and nobody has looked at it. On Android all of it was built and walked through.
+- **The web app has a newer commit,** `2dd6184` of 28 December: names in use are one tap away, and the years stand next to each other. This app follows `276b1dd`
+  ([web-app.md](web-app.md)).
 
 ## Seen in simulators
 
@@ -17,7 +25,7 @@ made-up files loaded as someone's own.
 - **The rules give the same as on the laptop,** 6,619 lines for the made-up person and 677 for the made-up files, worked out by each phone's own engine. That found one
   difference, in how an iPhone rounds a half, and it is corrected (`src/engine.ts`).
 - Ten years with 40,927 places take about a second for the first screen, and another second for the diary. A real phone should be faster.
-- Loading a Traces folder through the phone's own picker, with its names and notes, and saving a copy.
+- Loading a Traces folder through the phone's own picker, with its names and notes.
 - Deleting everything, after which the app says so and saves nothing any more.
 
 **Only on the iPhone:** Apple's glass over the street map, and the questions for places, Health and photos.
@@ -26,6 +34,7 @@ made-up files loaded as someone's own.
 
 - **A place was saved while the app was closed,** and again after the phone was restarted, without anyone opening the app.
 - The questions for places, first while the app is open and then always, for Health Connect with older data, for photos, and the way to screen time.
+- Saving a copy of everything into a folder.
 - Without a connection: the outlines of the countries or the streets seen before, a notice, and new streets again once it is back.
 - **While it was used for 45 seconds, the app talked to one address:** that of `tiles.openfreemap.org`.
 
@@ -56,7 +65,8 @@ What would hurt most if it didn't work stands at the top.
 
 ## Next
 
-1. Get it onto the owner's iPhone, and go through the list above.
-2. Compare a week of places with Save places, and correct what is missing.
-3. Follow the web app: `npm run web` ([web-app.md](web-app.md)).
-4. Libraries once a month: `npx expo install --check`, and the notes of each new Expo SDK.
+1. Look at the iPhone run named at the top, and correct what it shows.
+2. Follow the web app to `2dd6184`: `npm run web` ([web-app.md](web-app.md)).
+3. Get it onto the owner's iPhone, and go through the list above.
+4. Compare a week of places with Save places, and correct what is missing.
+5. Libraries once a month: `npx expo install --check`, and the notes of each new Expo SDK.

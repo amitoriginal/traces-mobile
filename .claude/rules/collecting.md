@@ -57,6 +57,6 @@ native part (`Switches`), because it runs while the app is closed.
 - An emulator shows whether places come without anyone opening the app: close the app, `adb shell am kill io.github.amitoriginal.traces`, move it, and look into
   `files/Traces` after half an hour. `adb emu geo fix <lon> <lat>` alone doesn't move it while the app is closed, because only satellites are told and Android repeats the old
   position. So give its own source new ones every 30 seconds: `appops set 0 android:mock_location allow`, `cmd location providers add-test-provider fused`, then
-  `set-test-provider-enabled fused true` and `set-test-provider-location fused --location <lat>,<lon>`. `remove-test-provider fused` ends it.
+  `set-test-provider-enabled fused true` and `set-test-provider-location fused --location <lat>,<lon> --accuracy 35`. `remove-test-provider fused` ends it.
 - A new permission needs its reason in `app.json` or `AndroidManifest.xml`, a row in [docs/phones.md](../../docs/phones.md), and words on the Data tab for when it is
   refused.
