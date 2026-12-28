@@ -119,7 +119,8 @@ export function DiaryScreen({ place }: { place?: PlaceRef }) {
     const from = (list.current?.getAbsoluteLastScrollOffset() ?? 0) - (list.current?.getFirstItemOffset() ?? 0) + behindTitle.current
     const first = viewableItems.find(({ index }) => {
       const at = index == null ? undefined : list.current?.getLayout(index)
-      return !at || at.y + at.height > from
+      // Screens round to their dots, so the end of the month before can stick out by less than a point.
+      return !at || at.y + at.height > from + 1
     })
     setInView((first ?? viewableItems[0])?.item.month)
   })

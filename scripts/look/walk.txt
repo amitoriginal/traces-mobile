@@ -153,6 +153,8 @@ see See all
 tap Porto:
 wait 1
 gone See all
+tap Steps
+wait 1
 tap As a list
 wait 1
 see Where you walk most
@@ -418,7 +420,11 @@ wait 2
 tap Look around
 wait 4
 # A trip that is gone once real days are there. The tab it is open in has to find back to its first page.
-open trip/2026-11-22
+open diary
+wait 1
+tap Trips
+wait 1
+tap Madrid, the conference
 wait 4
 see Play the trip
 open data
@@ -442,6 +448,10 @@ android: tap ALLOW
 wait 6
 photo folder-loaded
 see Read 34 files
+tap Diary
+wait 2
+gone Play the trip
+see Trips
 tap Day
 wait 4
 see Play the day

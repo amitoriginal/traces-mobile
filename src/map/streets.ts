@@ -29,7 +29,8 @@ const findWorld = () => (unpacking ??= Asset.fromModule(worldFile).downloadAsync
 }).then(world => known.set({ ...known.get(), world })))
 
 const ask = async (path: string) => {
-  const response = await fetch(STREETS_HOST + path, { signal: AbortSignal.timeout(TIMEOUT) })
+  // The phone keeps answers for up to a day, and would give an old one without a connection. Then nothing would say that streets can be missing.
+  const response = await fetch(STREETS_HOST + path, { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(TIMEOUT) })
   if (!response.ok) throw new Error(`The street map answered ${response.status}`)
   return response.json()
 }
