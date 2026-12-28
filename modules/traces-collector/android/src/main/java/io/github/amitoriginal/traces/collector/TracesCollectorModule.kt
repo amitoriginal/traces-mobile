@@ -62,8 +62,14 @@ class TracesCollectorModule : Module() {
           !Places.isExact(context) -> if (!question(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) openSettings()
           Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Places.mayAlways(context) -> if (!question(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) openSettings()
         }
-        "photos" -> if (!question(*Photos.permissions)) openSettings()
-        "steps" -> if (Steps.isAvailable(context)) stepsQuestion.launch("")
+        // Whoever picks single photos counts for Android as someone who refused all of them.
+        "photos" -> if (!question(*Photos.permissions) && Photos.access(context) == "unasked") openSettings()
+        "steps" -> when {
+          !Steps.isAvailable(context) -> Unit
+          // Since Android 14, health data is asked for like everything else. Health Connect's own question never comes back from there.
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> if (!question(*Steps.wanted.toTypedArray())) open(Steps.settings(context))
+          else -> stepsQuestion.launch("")
+        }
         // There is no question for this one, only a list of apps in the settings of the phone.
         "screen" -> open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
       }

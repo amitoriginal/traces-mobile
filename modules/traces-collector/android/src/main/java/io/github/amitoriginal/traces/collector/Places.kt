@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
@@ -42,6 +43,8 @@ internal object Places {
   private const val OFTEN = 15 * 60 * 1000L
   /** So long after the last position, Android should have told the next one. */
   private const val OVERDUE = 40 * 60 * 1000L
+  /** After so long without any position, satellites are worth their battery. Phones without Google's services may have nothing else. */
+  private const val LONG_SILENT = 2 * 60 * 60 * 1000L
   /** How long a phone may look for its position. */
   private const val PATIENCE = 20_000L
   /** A position of this age is still where the phone is. */
@@ -79,15 +82,22 @@ internal object Places {
   fun keepTelling(context: Context) {
     if (!isOn(context) || !isExact(context) || !mayAlways(context)) return
     val manager = managerOf(context) ?: return
-    // Satellites alone would have to be searched for every time, which costs too much battery. The work that repeats asks them then.
-    val source = sourcesOf(manager).firstOrNull { it != LocationManager.GPS_PROVIDER } ?: return
-    manager.requestLocationUpdates(source, OFTEN, 0f, told(context))
+    // Satellites alone would have to be searched for every time, which costs too much battery. The work that repeats asks them now and then.
+    // One that is switched off at the moment counts, too. Android tells once it is on again.
+    val source = known(manager).firstOrNull { it != LocationManager.GPS_PROVIDER } ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      // Without a word about it, Android 12 only looks as roughly as it can, which is off by kilometers.
+      val request = LocationRequest.Builder(OFTEN).setMinUpdateIntervalMillis(OFTEN).setQuality(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY).build()
+      manager.requestLocationUpdates(source, request, told(context))
+    } else {
+      manager.requestLocationUpdates(source, OFTEN, 0f, told(context))
+    }
   }
 
   /** Asks where the phone is now and writes it down. While the app is open, satellites may help. */
   suspend fun saveNow(context: Context) {
     if (!isOn(context) || !isExact(context)) return
-    locate(context, isOpen = true)?.let { note(context, it) }
+    locate(context, withSatellites = true)?.let { note(context, it) }
     keepTelling(context)
   }
 
@@ -96,8 +106,9 @@ internal object Places {
     if (!isOn(context) || !isExact(context) || !mayAlways(context)) return
     keepTelling(context)
     val last = read(context)?.last ?: 0L
-    if (System.currentTimeMillis() - last in 0..OVERDUE) return
-    locate(context, isOpen = false)?.let { note(context, it) }
+    val silent = System.currentTimeMillis() - last
+    if (silent in 0..OVERDUE) return
+    locate(context, withSatellites = silent !in 0..LONG_SILENT)?.let { note(context, it) }
   }
 
   /** Writes down what a position says. One after the other, because Android can tell one while the app asks for another. */
@@ -116,22 +127,22 @@ internal object Places {
       SavedFiles.add(context, String.format(Locale.ROOT, "%s | %.5f | %.5f", moment, line.lat, line.lon), "places-${moment.take(7)}.txt")
     }
     val written = stay.written
-    notes(context).edit(commit = true) { putString(STAY, "${written.lat} ${written.lon} ${written.at} ${written.zone.id} ${stay.last} ${stay.zone.id}") }
+    notes(context).edit(commit = true) { putString(STAY, "${written.lat} ${written.lon} ${written.at} ${written.zone.id} ${stay.last} ${stay.zone.id} ${stay.accuracy}") }
   }
 
   private fun read(context: Context): Stay? {
     val parts = notes(context).getString(STAY, null)?.split(" ") ?: return null
-    return runCatching { Stay(Seen(parts[0].toDouble(), parts[1].toDouble(), parts[2].toLong(), ZoneId.of(parts[3])), parts[4].toLong(), ZoneId.of(parts[5])) }.getOrNull()
+    return runCatching { Stay(Seen(parts[0].toDouble(), parts[1].toDouble(), parts[2].toLong(), ZoneId.of(parts[3])), parts[4].toLong(), ZoneId.of(parts[5]), parts[6].toFloat()) }.getOrNull()
   }
 
   private fun managerOf(context: Context) = context.getSystemService(LocationManager::class.java)
 
-  /** What Android can ask for a position, the best first. */
-  private fun sourcesOf(manager: LocationManager) = buildList {
+  /** What this phone can ask for a position, the best first. */
+  private fun known(manager: LocationManager) = buildList {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
     add(LocationManager.NETWORK_PROVIDER)
     add(LocationManager.GPS_PROVIDER)
-  }.filter { LocationManagerCompat.hasProvider(manager, it) && manager.isProviderEnabled(it) }
+  }.filter { LocationManagerCompat.hasProvider(manager, it) }
 
   private fun ageOf(here: Location) = maxOf(0L, (SystemClock.elapsedRealtimeNanos() - here.elapsedRealtimeNanos) / 1_000_000)
 
@@ -141,18 +152,19 @@ internal object Places {
    * knows has to do, and it is written down with its own time.
    */
   @SuppressLint("MissingPermission")
-  private suspend fun locate(context: Context, isOpen: Boolean): Location? {
+  private suspend fun locate(context: Context, withSatellites: Boolean): Location? {
     val manager = managerOf(context) ?: return null
-    val all = sourcesOf(manager)
-    val sources = if (isOpen) all else all.filter { it != LocationManager.GPS_PROVIDER }.ifEmpty { all }
-    fun known() = all.mapNotNull(manager::getLastKnownLocation).filter { it.accuracy <= Stays.TOO_ROUGH }
-    known().filter { ageOf(it) < FRESH }.minByOrNull { it.accuracy }?.let { return it }
+    val all = known(manager).filter(manager::isProviderEnabled)
+    val sources = if (withSatellites) all else all.filter { it != LocationManager.GPS_PROVIDER }.ifEmpty { all }
+    fun last() = all.mapNotNull(manager::getLastKnownLocation).filter { it.accuracy <= Stays.TOO_ROUGH }
+    last().filter { ageOf(it) < FRESH && it.accuracy <= EXACT }.minByOrNull { it.accuracy }?.let { return it }
 
     val answers = Channel<Location?>(Channel.UNLIMITED)
-    val enough = CancellationSignal()
+    // One for each, because a second one that is asked with the same signal takes it away from the first.
+    val asking = sources.associateWith { CancellationSignal() }
     var best: Location? = null
     try {
-      for (source in sources) LocationManagerCompat.getCurrentLocation(manager, source, enough, ContextCompat.getMainExecutor(context)) { answers.trySend(it) }
+      for ((source, enough) in asking) LocationManagerCompat.getCurrentLocation(manager, source, enough, ContextCompat.getMainExecutor(context)) { answers.trySend(it) }
       withTimeoutOrNull(PATIENCE) {
         for (asked in sources) {
           val answer = answers.receive() ?: continue
@@ -161,9 +173,9 @@ internal object Places {
         }
       }
     } finally {
-      enough.cancel()
+      asking.values.forEach(CancellationSignal::cancel)
     }
-    return best?.takeIf { it.accuracy <= Stays.TOO_ROUGH } ?: known().minByOrNull(::ageOf)
+    return best?.takeIf { it.accuracy <= Stays.TOO_ROUGH } ?: last().minByOrNull(::ageOf)
   }
 
   /** The way back into this app, on which Android tells where the phone is. Android has to put the position in, so it may be changed. */

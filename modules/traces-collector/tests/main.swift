@@ -48,6 +48,17 @@ check("but not to one at another place, whose end was never reported", lines(
   Visit(spot: home, arrived: eight, reported: eight, zone: berlin),
   Visit(spot: office, arrived: nil, left: eight + 20 * 3600, reported: eight + 20 * 3600, zone: berlin)),
   ["2026-12-16T09:00:00+01:00 home", "2026-12-17T05:00:00+01:00 office"])
+check("writes no weeks at home of which nobody knows anything", lines(
+  Visit(spot: home, arrived: eight, reported: eight, zone: berlin),
+  Visit(spot: home, arrived: nil, reported: eight + 35 * 86400, zone: berlin),
+  Visit(spot: home, arrived: nil, left: eight + 35 * 86400 + 7200, reported: eight + 35 * 86400 + 7200, zone: berlin)),
+  ["2026-12-16T09:00:00+01:00 home", "2027-01-20T09:00:00+01:00 home", "2027-01-20T11:00:00+01:00 home"])
+check("and none when only the departure is reported", lines(
+  Visit(spot: home, arrived: eight, reported: eight, zone: berlin),
+  Visit(spot: home, arrived: nil, left: eight + 35 * 86400, reported: eight + 35 * 86400, zone: berlin)),
+  ["2026-12-16T09:00:00+01:00 home", "2027-01-20T09:00:00+01:00 home"])
+check("knows a ride from another word", ["Car connected", "car disconnected", "Bluetooth OFF", "sleep", "Off to bed"].map { "\(Visits.isRide($0))" },
+  ["true", "true", "true", "false", "false"])
 check("says that someone is there now when the arrival is unknown", lines(Visit(spot: home, arrived: nil, reported: ten, zone: berlin)), ["2026-12-16T11:00:00+01:00 home"])
 check("keeps the clock of an airport that was left by plane", lines(
   Visit(spot: home, arrived: eight, reported: eight, zone: berlin),

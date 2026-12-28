@@ -124,11 +124,11 @@ export function DiaryScreen({ place }: { place?: PlaceRef }) {
     setInView((first ?? viewableItems[0])?.item.month)
   })
   const month = months.includes(inView ?? '') ? inView! : months[0]
-  const [chosen, setChosen] = useState({ month: '', at: 0 })
+  const [chosen, setChosen] = useState({ month: '', at: -Infinity })
   // Goes there twice on an iPhone. The large title becomes a small one once the list has moved, and then the month would stand too far down.
   useEffect(() => {
     behindTitle.current = hidden
-    if (Date.now() - chosen.at < SETTLING) void list.current?.scrollToIndex({ index: items.findIndex(item => item.key === chosen.month), animated: false, viewOffset: -hidden })
+    if (performance.now() - chosen.at < SETTLING) void list.current?.scrollToIndex({ index: items.findIndex(item => item.key === chosen.month), animated: false, viewOffset: -hidden })
   }, [hidden, chosen, items])
 
   const openDay = (day: DayKey) => open({ pathname: '/day/[day]', params: { day } })
@@ -173,15 +173,14 @@ export function DiaryScreen({ place }: { place?: PlaceRef }) {
           },
         }}
       />
-      {showsDays && month && months.length > 1 && (
-        <HeaderMenu
-          label="Month"
-          shown={nameOfMonth(month, 'short')}
-          value={month}
-          groups={[...Map.groupBy(months, m => m.slice(0, 4))].map(([year, of]) => ({ title: year, options: of.map(m => ({ key: m, name: nameOfMonth(m) })) }))}
-          onChange={to => setChosen({ month: to, at: Date.now() })}
-        />
-      )}
+      <HeaderMenu
+        hidden={!showsDays || months.length < 2}
+        label="Month"
+        shown={month ? nameOfMonth(month, 'short') : ''}
+        value={month ?? ''}
+        groups={[...Map.groupBy(months, m => m.slice(0, 4))].map(([year, of]) => ({ title: year, options: of.map(m => ({ key: m, name: nameOfMonth(m) })) }))}
+        onChange={to => setChosen({ month: to, at: performance.now() })}
+      />
       <FlashList
         ref={list}
         data={showsDays ? items : []}

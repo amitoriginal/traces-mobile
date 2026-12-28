@@ -45,16 +45,20 @@ function recall<K extends keyof Remembered>(name: K): Remembered[K] {
   return value
 }
 
+function remember<K extends keyof Remembered>(name: K, next: Remembered[K]) {
+  cache[name] = next
+  try {
+    opened().runSync('INSERT INTO remembered (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value', name, JSON.stringify(next))
+  } catch (error) {
+    console.warn('What is looked at could not be remembered', error)
+  }
+  listeners.forEach(notify => notify())
+}
+
+/** Trends begins with its first part again. If another one can't be drawn, it would otherwise fail with every start. */
+export const forgetPart = () => { if (recall('part') !== FIRST.part) remember('part', FIRST.part) }
+
 export function useRemembered<K extends keyof Remembered>(name: K): [Remembered[K], (value: Remembered[K]) => void] {
   const value = useSyncExternalStore(notify => { listeners.add(notify); return () => { listeners.delete(notify) } }, () => recall(name))
-  const remember = (next: Remembered[K]) => {
-    cache[name] = next
-    try {
-      opened().runSync('INSERT INTO remembered (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value', name, JSON.stringify(next))
-    } catch (error) {
-      console.warn('What is looked at could not be remembered', error)
-    }
-    listeners.forEach(notify => notify())
-  }
-  return [value, remember]
+  return [value, next => remember(name, next)]
 }

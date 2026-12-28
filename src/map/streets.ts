@@ -46,9 +46,17 @@ async function loadStreets(): Promise<{ streets?: Streets; failed: boolean }> {
     return { streets, failed: false }
   } catch (error) {
     console.warn('The street map could not be reached', error)
-    const last = known.get().streets ?? (kept().exists ? JSON.parse(await kept().text()) as Streets : undefined)
     // What someone sees then may have holes, so the map says that there is no connection.
-    return { streets: last, failed: true }
+    return { streets: known.get().streets ?? await readKept(), failed: true }
+  }
+}
+async function readKept(): Promise<Streets | undefined> {
+  try {
+    return kept().exists ? JSON.parse(await kept().text()) as Streets : undefined
+  } catch (error) {
+    // The app can be closed while it writes the file. The outlines still show then.
+    console.warn('The last street map could not be read', error)
+    return undefined
   }
 }
 
@@ -72,17 +80,20 @@ export function useStreets() {
   }
 }
 
-/** What a map is drawn with now. Nothing is asked from the map service before it is known that streets are switched on. */
-export function useDrawing(): { style?: StyleSpecification; streets: boolean } {
+/**
+ * What a map is drawn with now, and whether it surely has streets everywhere, which then name the cities. Nothing is asked from the map service before it is known that streets
+ * are switched on.
+ */
+export function useDrawing(): { style?: StyleSpecification; streets: boolean; complete: boolean } {
   const theme = useTheme()
   const wanted = useSetting('streets')
-  const { world, streets } = useStore(known)
+  const { world, streets, failed } = useStore(known)
   useEffect(() => { if (!known.get().world) void findWorld() }, [])
   useEffect(() => { if (wanted) void askForStreets() }, [wanted])
   const shown = wanted ? streets : undefined
   // The countries show at once, and the streets come on top of them.
   const style = useMemo(() => (world === undefined || wanted === undefined ? undefined : shown ? streetStyle(shown, world) : outlineStyle(world, theme)), [world, wanted, shown, theme])
-  return { style, streets: shown !== undefined }
+  return { style, streets: shown !== undefined, complete: shown !== undefined && !failed }
 }
 
 /** The library keeps the parts of the map that were looked at, and those say where someone was interested in. */

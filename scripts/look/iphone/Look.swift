@@ -76,6 +76,8 @@ final class Look: XCTestCase {
       guard let found = reach(value) else { return miss(value) }
       tap(found, in: app)
       pause(0.7)
+    case "try":
+      if let found = find(value, patient: false) { tap(found, in: app); pause(1) }
     case "see":
       if find(value) == nil { miss(value) }
     case "gone":
@@ -182,7 +184,7 @@ final class Look: XCTestCase {
 
   /// The questions of the phone itself, one after the other, as long as there are any. Health only allows once something is turned on.
   private func allow() {
-    let answers = ["Allow While Using App", "Change to Always Allow", "Allow Full Access", "Allow", "Turn On All", "OK"]
+    let answers = ["Allow While Using App", "Change to Always Allow", "Allow Full Access", "Turn On All", "Allow", "OK"]
     for _ in 0..<8 {
       pause(1.5)
       guard let (_, place, found) = nextAnswer(answers, in: [system, app]) else { return }

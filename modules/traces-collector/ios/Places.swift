@@ -16,7 +16,7 @@ public final class Places: NSObject, CLLocationManagerDelegate {
   /// A position that is this far off, in meters, says nothing about a place.
   private static let tooRough: CLLocationAccuracy = 400
   /// A position of this age, in seconds, is still where the iPhone is.
-  private static let recent: TimeInterval = 10 * 60
+  private static let recent: TimeInterval = 2 * 60
   /// How long the iPhone may look for its position while someone waits for it, and in an automation, which may take no longer.
   private static let patience: TimeInterval = 20, hurry: TimeInterval = 6
 
@@ -37,7 +37,6 @@ public final class Places: NSObject, CLLocationManagerDelegate {
   private override init() {
     super.init()
     manager.delegate = self
-    manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
     // Until an iPhone was unlocked once after a restart, no file can be opened, and iOS can start the app before that.
     for moment in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification] {
       NotificationCenter.default.addObserver(forName: moment, object: nil, queue: .main) { [weak self] _ in self?.resume() }
@@ -78,17 +77,19 @@ public final class Places: NSObject, CLLocationManagerDelegate {
     let text = word.components(separatedBy: CharacterSet(charactersIn: "|\n\r")).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     guard !text.isEmpty else { return }
     let now = Date()
-    guard let place = await placeNow() else { throw NoPlace() }
+    guard let place = await placeNow(for: text) else { throw NoPlace() }
     try SavedFiles.add([Line(spot: place, at: now, zone: .current)], extra: "event \(text)")
   }
 
-  private func placeNow() async -> Spot? {
+  private func placeNow(for word: String) async -> Spot? {
     let isGood = { (here: CLLocation) in here.horizontalAccuracy <= Self.tooRough && here.timestamp.timeIntervalSinceNow > -Self.recent }
+    // In a car, a position of some minutes ago is kilometers away, so the iPhone is asked first.
+    if let found = await locate(for: Self.hurry), isGood(found) { return found.spot }
     let last = await MainActor.run { manager.location }
     if let last, isGood(last) { return last.spot }
-    if let found = await locate(for: Self.hurry), isGood(found) { return found.spot }
-    // iOS reports when someone leaves. Until then they are where they arrived, unless the iPhone was seen somewhere else since.
-    guard let open = try? readOpenVisit() else { return nil }
+    // iOS reports when someone leaves, but only some time later. So whoever says "sleep" is still where they arrived today, unless the
+    // iPhone was seen somewhere else since. Whoever leaves a car isn't.
+    guard !Visits.isRide(word), let open = try? readOpenVisit(), -open.since.timeIntervalSinceNow < Visits.longest else { return nil }
     if let last, last.timestamp > open.since, Self.meters(last.spot, open.spot) > max(Visits.samePlace, last.horizontalAccuracy) { return nil }
     return open.spot
   }
@@ -146,7 +147,11 @@ public final class Places: NSObject, CLLocationManagerDelegate {
         self.asked += 1
         let number = self.asked
         self.waiting[number] = continuation
-        if self.waiting.count == 1 { self.manager.requestLocation() }
+        if self.waiting.count == 1 {
+          // Exactly enough comes sooner than as exactly as possible, and an automation doesn't wait.
+          self.manager.desiredAccuracy = seconds <= Self.hurry ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyNearestTenMeters
+          self.manager.requestLocation()
+        }
         // In the background, iOS may never answer.
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { self.waiting.removeValue(forKey: number)?.resume(returning: nil) }
       }

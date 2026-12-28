@@ -5,7 +5,8 @@ const TODAY = '2026-12-16'
 const LONG_AGO = '2026-10-01'
 const HOME = { lat: 48.2082, lon: 16.3738 }
 const OFFICE = { lat: 48.25, lon: 16.4 }
-const save = (day: string, place = HOME, source: 'log' | 'photo' = 'log') => ({ day, ...place, source })
+const save = (day: string, place = HOME, source: 'log' | 'photo' = 'log') => ({ day, time: `${day}T08:00:00Z`, ...place, source })
+const NOON = Date.parse(`${TODAY}T12:00:00Z`)
 
 it('notices the days on which the phone saved no place', () => {
   expect(quietDays([save('2026-12-12'), save(TODAY)], TODAY, LONG_AGO, false)).toEqual({ from: '2026-12-13', to: '2026-12-15' })
@@ -28,9 +29,12 @@ it('counts only from the day on which places were turned on', () => {
 })
 
 it('takes no quiet days at home for a mistake on a phone that only tells when someone comes and goes', () => {
-  expect(quietDays([save('2026-12-12'), save(TODAY, { lat: 48.2083, lon: 16.374 })], TODAY, LONG_AGO, true)).toBeUndefined()
+  expect(quietDays([save('2026-12-12'), save(TODAY, { lat: 48.2083, lon: 16.374 })], TODAY, LONG_AGO, true, NOON)).toBeUndefined()
   // Until the phone knows where it is now, nobody can tell.
-  expect(quietDays([save('2026-12-12')], TODAY, LONG_AGO, true)).toBeUndefined()
+  expect(quietDays([save('2026-12-12')], TODAY, LONG_AGO, true, NOON)).toBeUndefined()
   // Whoever is somewhere else has left, and that was missed.
-  expect(quietDays([save('2026-12-12'), save(TODAY, OFFICE)], TODAY, LONG_AGO, true)).toEqual({ from: '2026-12-13', to: '2026-12-15' })
+  const elsewhere = [save('2026-12-12'), save(TODAY, OFFICE)]
+  expect(quietDays(elsewhere, TODAY, LONG_AGO, true, NOON)).toEqual({ from: '2026-12-13', to: '2026-12-15' })
+  // On the way to work, iOS hasn't reported yet that the weekend at home is over.
+  expect(quietDays(elsewhere, TODAY, LONG_AGO, true, NOON - 3 * 3_600_000)).toBeUndefined()
 })

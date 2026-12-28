@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { toDayKey } from '@web/data/dates'
 import { db, nameSpot, readNames, readStored, writeNote } from '@web/data/db'
 import { parseBackup, toBackupText } from '@web/data/entries'
@@ -124,6 +124,23 @@ it('takes names from another folder although this phone has renewed its own file
   await loadFolder(true)
   expect(loading.get()).toMatchObject({ result: { backup: { used: false } } })
   expect(await names()).toEqual(['Office'])
+})
+
+it('takes names from another device although a newer copy of this phone lies next to them', async () => {
+  await nameSpot(OFFICE, 'Office')
+  Directory.picked = folder(elsewhere('2026-11-30T10:00:00.000Z'))
+  await saveCopy()
+  await loadFolder()
+  expect(loading.get()).toMatchObject({ result: { backup: { used: true, joined: true } } })
+  expect(await names()).toEqual(['Library', 'Office'])
+})
+
+it('takes only the newest of several backups, also with the next load', async () => {
+  const older = { ...elsewhere('2026-11-30T10:00:00.000Z') }
+  Directory.picked = folder({ ...older, 'backup 2.json': older['backup.json'].replace('2026-11-30', '2026-12-01').replace('Library', 'Reading room') })
+  await loadFolder()
+  await loadFolder(true)
+  expect(await names()).toEqual(['Reading room'])
 })
 
 it('does not take the files of this phone for deleted ones when another folder is loaded', async () => {
@@ -261,6 +278,32 @@ it('brings nothing back that is deleted while the app takes in', async () => {
     await Promise.all([round, gone])
     expect([await db.points.count(), await db.days.count(), readdirSync(phone.folder)], `while it waited for ${slow}`).toEqual([0, 0, []])
     for (const source of ['places', 'steps', 'photos'] as const) phone.on.add(source)
+  }
+})
+
+it('goes on without Health when it never answers, and says so after a while', async () => {
+  // Only the long wait is cut short. Everything else keeps its own time.
+  let giveUp = () => {}
+  const real = globalThis.setTimeout
+  const clock = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((act: () => void, after?: number) => {
+    if ((after ?? 0) < 60_000) return real(act, after)
+    giveUp = act
+    return 0
+  }) as never)
+  try {
+    phone.meanwhile.steps = () => new Promise(() => {})
+    phone.access.steps = 'granted'
+    phone.on.add('steps')
+    writeFileSync(join(phone.folder, 'places-2026-12.txt'), `${SAVE}\n`)
+    const round = takeIn()
+    await expect.poll(() => db.points.count()).toBe(1)
+    await forgetEverything()
+    expect([await db.points.count(), readdirSync(phone.folder)]).toEqual([0, []])
+    giveUp()
+    await round
+    expect(sources.get().steps).toMatchObject({ failed: true })
+  } finally {
+    clock.mockRestore()
   }
 })
 

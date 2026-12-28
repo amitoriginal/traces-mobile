@@ -1,7 +1,8 @@
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Platform } from 'react-native'
-import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { forgetPart } from '../../remembered'
 import { HAS_GLASS } from '../../ui/Glass'
 import { Page } from '../../ui/Page'
 import { Button, Card } from '../../ui/parts'
@@ -31,17 +32,25 @@ const PAGES = {
 
 /** When a screen of a tab can't be drawn, only that tab says so. The others still work, and no data is touched. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
-  useEffect(() => { console.error('A screen could not be drawn', error) }, [error])
+  useEffect(() => {
+    console.error('A screen could not be drawn', error)
+    forgetPart()
+  }, [error])
   return (
     <SafeAreaProvider>
-      <Page>
+      <BelowStatusBar>
         <Card title="This screen could not be shown">
           <Text>Your data is still on this phone. If trying again doesn’t help, close Traces completely and open it again.</Text>
           <Button main wide title="Try again" onPress={() => { void retry() }} />
         </Card>
-      </Page>
+      </BelowStatusBar>
     </SafeAreaProvider>
   )
+}
+/** There is no title that would keep the page away from the clock. An iPhone does that by itself. */
+function BelowStatusBar({ children }: { children: ReactNode }) {
+  const { top } = useSafeAreaInsets()
+  return <Page style={Platform.OS === 'android' && { paddingTop: top }}>{children}</Page>
 }
 
 /** The pages of one tab, one on top of the other. Each tab keeps its own, and a swipe from the edge leads back. */

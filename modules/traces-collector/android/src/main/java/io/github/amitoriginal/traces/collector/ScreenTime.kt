@@ -45,6 +45,7 @@ internal object ScreenTime {
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(SOURCE, ExistingPeriodicWorkPolicy.UPDATE, often)
   }
 
+  @Synchronized
   fun stop(context: Context) {
     WorkManager.getInstance(context).cancelUniqueWork(SOURCE)
   }
@@ -81,8 +82,9 @@ internal object ScreenTime {
           UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> Noted.Kind.DARK
           else -> continue
         }
-        // The Home Screen is no app that anyone uses.
-        if (kind == Noted.Kind.DARK || event.packageName != launcher) add(Noted(event.packageName ?: "", event.timeStamp, kind))
+        // The Home Screen is no app that anyone uses. It ends the one before, also when that one broke off and never said so.
+        if (event.packageName != launcher || kind == Noted.Kind.DARK) add(Noted(event.packageName ?: "", event.timeStamp, kind))
+        else if (kind == Noted.Kind.SHOWN) add(Noted("", event.timeStamp, Noted.Kind.DARK))
       }
     }
   }

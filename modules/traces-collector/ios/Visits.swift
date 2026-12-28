@@ -35,18 +35,24 @@ struct Line: Equatable {
 /// Turns the reports of iOS into the few lines that say something: when someone arrived, when they left, and every few hours that they
 /// were still there. It needs nothing of an iPhone, so tests/main.swift can go through what no simulator reports.
 enum Visits {
-  /// Traces takes no longer gap than 18 hours for a stay.
+  /// Traces takes no longer gap than this for a stay.
+  static let longest: TimeInterval = 18 * 60 * 60
   static let still: TimeInterval = 6 * 60 * 60
   /// Two reports are about the same visit when their arrival differs by less.
   static let sameTime: TimeInterval = 60
-  /// Without an arrival, they are when they lie this close to each other, in meters. The app counts 200 meters as one place, too.
+  /// Without an arrival, they are when they lie this close to each other, in meters, and the visit began not too long ago. The app counts
+  /// 200 meters as one place, too.
   static let samePlace = 200.0
+
+  /// Whether a word is about a ride, such as "Car disconnected". The app reads the same words as its beginning and its end.
+  static func isRide(_ word: String) -> Bool { word.range(of: " (connected|disconnected|on|off)$", options: [.regularExpression, .caseInsensitive]) != nil }
 
   /// The lines to write for a report, and the visit that goes on after it.
   static func next(_ open: OpenVisit?, _ visit: Visit, metersBetween: (Spot, Spot) -> Double) -> (lines: [Line], open: OpenVisit?) {
     let known = open.flatMap { before in
-      let isSame = visit.arrived.map { abs($0.timeIntervalSince(before.since)) < sameTime } ?? (metersBetween(before.spot, visit.spot) <= samePlace)
-      return isSame ? before : nil
+      if let arrived = visit.arrived { return abs(arrived.timeIntervalSince(before.since)) < sameTime ? before : nil }
+      // Someone can be back home after weeks of which iOS knew nothing, because the iPhone was off. They weren't at home all that time.
+      return (visit.left ?? visit.reported).timeIntervalSince(before.since) < longest && metersBetween(before.spot, visit.spot) <= samePlace ? before : nil
     }
     guard let left = visit.left else {
       if known != nil { return ([], known) }

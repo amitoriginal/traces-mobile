@@ -2,6 +2,9 @@ package io.github.amitoriginal.traces.collector
 
 import android.content.Context
 import android.content.Intent
+import android.health.connect.HealthConnectManager
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -19,7 +22,12 @@ import java.time.ZoneId
 /** Reads steps, distance and floors of whole days from Health Connect. It never writes there. */
 internal object Steps {
   val kinds = setOf(HealthPermission.getReadPermission(StepsRecord::class), HealthPermission.getReadPermission(DistanceRecord::class), HealthPermission.getReadPermission(FloorsClimbedRecord::class))
+  /** Steps come first, because without them the others are of no use. */
   val wanted = kinds + HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
+
+  /** The page where someone allows what they have refused for good. */
+  @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+  fun settings(context: Context): Intent = Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS).putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
 
   fun isAvailable(context: Context) = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
@@ -54,7 +62,7 @@ internal object Steps {
   }
 }
 
-/** Opens Health Connect's own question. The answer is looked up afterwards, so nothing comes back here. */
+/** Opens Health Connect's own question, up to Android 13. The answer is looked up afterwards, so nothing comes back here. */
 internal class AskForSteps : AppContextActivityResultContract<String, Unit> {
   private val contract = PermissionController.createRequestPermissionResultContract()
   override fun createIntent(context: Context, input: String): Intent = contract.createIntent(context, Steps.wanted)

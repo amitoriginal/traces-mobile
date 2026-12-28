@@ -44,6 +44,8 @@ internal object Photos {
     val files = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
     context.contentResolver.query(files, columns, "${MediaStore.Images.Media.DATE_ADDED} >= ?", arrayOf((since / 1000).toString()), "${MediaStore.Images.Media.DATE_TAKEN} ASC")?.use { found ->
       while (found.moveToNext()) {
+        // Thousands of them take minutes, and someone can turn this off meanwhile.
+        if (!Switches.isOn(context, "photos")) return emptyList()
         val address = ContentUris.withAppendedId(files, found.getLong(0))
         val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(address) else address
         // A photo can be damaged, or deleted a moment ago. The others still count.

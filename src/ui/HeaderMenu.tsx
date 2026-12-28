@@ -1,5 +1,4 @@
-import { Stack, useNavigation } from 'expo-router'
-import { useEffect } from 'react'
+import { Stack } from 'expo-router'
 import { Platform, StyleSheet } from 'react-native'
 import { Icon } from './Icon'
 import { Menu, type MenuGroup } from './Menu'
@@ -9,13 +8,21 @@ import { TOUCH, useTheme } from './theme'
 /** How high the button is that Android draws in a title, and what a finger gets around it. */
 const HEIGHT = 40
 
-interface Props { label: string; shown: string; value: string; groups: MenuGroup[]; onChange: (key: string) => void }
+interface Props {
+  label: string
+  shown: string
+  value: string
+  groups: MenuGroup[]
+  onChange: (key: string) => void
+  /** There is nothing to choose now. Leaving the menu out isn't enough, because Android's title keeps what it was given last. */
+  hidden?: boolean
+}
 
 /**
  * One value at the right of the title, which opens the phone's own menu. On an iPhone the title bar makes the button itself, with its
  * glass. Android's title bar has no words on its menus.
  */
-export const HeaderMenu = (props: Props) => (Platform.OS === 'ios' ? <InBar {...props} /> : <OnTitle {...props} />)
+export const HeaderMenu = (props: Props) => (Platform.OS === 'android' ? <OnTitle {...props} /> : !props.hidden && <InBar {...props} />)
 
 const InBar = ({ label, shown, value, groups, onChange }: Props) => (
   <Stack.Toolbar placement="right">
@@ -29,15 +36,12 @@ const InBar = ({ label, shown, value, groups, onChange }: Props) => (
   </Stack.Toolbar>
 )
 
-function OnTitle({ label, shown, value, groups, onChange }: Props) {
+function OnTitle({ label, shown, value, groups, onChange, hidden }: Props) {
   const theme = useTheme()
-  const navigation = useNavigation()
-  // The title keeps what it was given last, also when nothing gives it any more, as below the list of trips.
-  useEffect(() => () => navigation.setOptions({ headerRight: undefined }), [navigation])
   return (
     <Stack.Screen
       options={{
-        headerRight: () => (
+        headerRight: hidden ? undefined : () => (
           <Menu {...{ label, shown, value, groups, onChange }} hitSlop={(TOUCH - HEIGHT) / 2} inside={[styles.chip, { backgroundColor: theme.wash }]}>
             <Text look="small" bold maxFontSizeMultiplier={1.4} style={{ color: theme.onWash }}>{shown}</Text>
             <Icon name="down" size={16} color={theme.onWash} />

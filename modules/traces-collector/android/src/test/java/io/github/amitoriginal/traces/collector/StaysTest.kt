@@ -43,6 +43,11 @@ class StaysTest {
     assertEquals(listOf("0 0"), lines(0L to 0.0, 15L to 1.2))
     assertEquals(listOf("0 0", "15 2"), lines(0L to 0.0, 15L to 2.0))
     assertEquals(listOf("0 0"), lines(0L to 0.0, 15L to 2.0, accuracy = 300f))
+    // Also when only the first one was rough, which is no trip.
+    val (_, rough) = Stays.next(null, Seen(0.0, 0.0, 0, berlin), 350f, ::meters)
+    val (written, after) = Stays.next(rough, Seen(0.0, 0.003, 15 * minute, berlin), 10f, ::meters)
+    assertEquals(emptyList<Seen>(), written)
+    assertEquals(350f, after.accuracy)
   }
 
   @Test fun `keeps the clock of a place that someone has left by plane`() {

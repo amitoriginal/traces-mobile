@@ -15,7 +15,7 @@ function Field({ style, ...rest }: TextInputProps) {
   return <TextInput {...rest} placeholderTextColor={theme.soft} style={[LOOKS.body, styles.field, { color: theme.ink, backgroundColor: theme.wash }, style]} />
 }
 
-const NotStored = () => <Text look="small" tone="critical" accessibilityLiveRegion="polite">This could not be stored. Check that the phone has free space, then try again.</Text>
+export const NotStored = () => <Text look="small" tone="critical" accessibilityLiveRegion="polite">This could not be stored. Check that the phone has free space, then try again.</Text>
 
 /** Calls `keep` when the form is left and when the app is put away, because a phone may close it there without a word. */
 function useKeeping(keep: () => Promise<void>) {

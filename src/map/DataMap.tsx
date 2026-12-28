@@ -70,7 +70,10 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
   const press = (point: [number, number]) => {
     if (!seen) return
     const project = projector(seen.view, seen.size)
-    choose(bubbles[circleAt(bubbles.map(b => ({ ...project(b), radius: sizeOf(b) / 2 })), point) ?? -1])
+    const bubble = bubbles[circleAt(bubbles.map(b => ({ ...project(b), radius: sizeOf(b) / 2 })), point) ?? -1]
+    // When a circle that was tapped changes its size, an iPhone tells the map about that tap again. So this never closes one.
+    if (Platform.OS === 'ios') onChoose(bubble)
+    else choose(bubble)
   }
   return (
     <BaseMap
@@ -88,11 +91,11 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
       }}
       over={<Reachable seen={settled} spots={bubbles.map(b => ({ id: b.id, lat: b.lat, lon: b.lon, label: `${b.name}: ${b.shown}`, size: sizeOf(b), selected: b.id === chosen, onPress: () => choose(b) }))} />}
     >
-      {({ streets }) => (
+      {({ complete }) => (
         <Circles
           {...{ bubbles, color, chosen, covered, seen, widths, nameHeight, sizeOf, press }}
           onChoose={choose}
-          named={bubbles.filter((b, i) => b.ownName || b.id === chosen || (i < MOST_NAMES && b.kind === 'area' && !streets))}
+          named={bubbles.filter((b, i) => b.ownName || b.id === chosen || (i < MOST_NAMES && b.kind === 'area' && !complete))}
           onWidth={(id, width) => setWidths(now => (now[id] === width ? now : { ...now, [id]: width }))}
         />
       )}

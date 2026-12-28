@@ -49,7 +49,7 @@ someone leaves it, so nobody has to think of a backup. The web app has to ask fo
 
 **Names from another device are put together with those here, once.** The rules use a backup only when it is newer than the last one, and this app renews its own with
 every change. So one that was never here is let in (`makeRoomForNames` in `src/collect/collect.ts`), and the rules join both. From then on it counts as old, or a name
-that was deleted here would come back with every load.
+that was deleted here would come back with every load. Of several new ones, only the newest counts, and a copy of this very phone that lies next to them doesn't count at all.
 
 **Each copy gets a folder of its own,** such as *Traces 2026-12-26*. The files of every phone and of the web app's shortcuts have the same names, one for each month. So a
 copy into the folder of an old phone would replace what that phone has saved.
@@ -95,8 +95,8 @@ Apple lets an app show how long others were used, but not take the numbers. A sh
 **Save screen time** takes one day, and **Save a moment** takes a word such as `sleep` or `Car connected` from any automation. They work while Traces is
 closed, and no file has to be saved to a folder any more. Android lets the person allow it, so no shortcut is needed there.
 
-**A moment never gets an old place.** It takes a position of the last ten minutes, or asks for one, or takes the visit that iOS says still goes on. When none of these is
-certain, the shortcut says so and nothing is written. The last known place would put a night in a hotel into the bed at home.
+**A moment never gets an old place.** It asks for a position, or takes one of the last two minutes, or the visit that iOS says still goes on, if that began today. Never that visit for the end or the beginning
+of a ride, because iOS reports a departure only later, and the car would stand at the place it left. When none of these is certain, the shortcut says so and nothing is written. The last known place would put a night in a hotel into the bed at home.
 
 ## Each phone keeps its own look
 

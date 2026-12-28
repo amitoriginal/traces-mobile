@@ -36,10 +36,22 @@ export async function lookUp() {
 /** The day on which places were turned on, to know later which days are missing. */
 export const placesSince = async () => (await db.meta.get(NOTES.since))?.value
 
+/** Health or thousands of photos can take long, in milliseconds. After this, the Data tab says that it didn't work, and nothing waits any more. */
+const PATIENCE = 5 * 60_000
+/** A phone that never answers would keep every later round from beginning. */
+function inTime<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error('The phone gave no answer')), PATIENCE) })
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer))
+}
+
 const allows = (access: Access) => access === 'granted' || access === 'partly'
 
 let line: Promise<unknown> = Promise.resolve()
-/** Taking in, loading, copying and deleting wait for each other. At the same time, one would bring back what another has just deleted. */
+/**
+ * Taking in, loading, copying and deleting wait for each other. At the same time, one would bring back what another has just deleted. What
+ * the phone or a person has to answer is asked before, or nobody could delete anything until they do.
+ */
 function inLine<T>(work: () => Promise<T>): Promise<T> {
   const done = line.then(work)
   line = done.catch(() => {})
@@ -60,18 +72,21 @@ const filesIn = (folder: Directory): File[] => folder.list().flatMap(item => (it
 const ownFiles = () => ownFolder().list().filter((item): item is File => item instanceof File && fileKind(item.name) !== 'unknown')
 const takeFiles = () => loadFiles(ownFiles().map(readable))
 
+/** Reads what is new, and then stores it in line. */
 async function takeSteps() {
   const now = new Date()
   const today = toDayKey(now)
   const hasRead = (await db.meta.get(NOTES.steps))?.value !== undefined
   const from = (hasRead ? stepsFrom(await db.days.toArray(), today) : undefined) ?? FIRST_STEPS
-  const days = recordsOf(await collector.readSteps(Date.parse(`${from}T00:00:00`), now.getTime()), today)
-  // Years of steps take a while, and someone can turn them off again meanwhile.
-  if (!days.length || !collector.isOn('steps')) return
-  await db.transaction('rw', db.days, db.meta, async () => {
-    const known = await db.days.bulkGet(days.map(d => d.date))
-    await db.days.bulkPut(mergeDays(known.filter(d => d !== undefined), days))
-    await db.meta.bulkPut([{ key: 'savedAt', value: now.toISOString() }, { key: NOTES.steps, value: now.toISOString() }])
+  const days = recordsOf(await inTime(collector.readSteps(Date.parse(`${from}T00:00:00`), now.getTime())), today)
+  await inLine(async () => {
+    // Years of steps take a while, and someone can turn them off again meanwhile.
+    if (!days.length || !collector.isOn('steps')) return
+    await db.transaction('rw', db.days, db.meta, async () => {
+      const known = await db.days.bulkGet(days.map(d => d.date))
+      await db.days.bulkPut(mergeDays(known.filter(d => d !== undefined), days))
+      await db.meta.bulkPut([{ key: 'savedAt', value: now.toISOString() }, { key: NOTES.steps, value: now.toISOString() }])
+    })
   })
 }
 
@@ -81,11 +96,13 @@ async function takePhotos() {
   const [last = '', allowed] = (await db.meta.get(NOTES.photos))?.value.split(' ') ?? []
   // Whoever picks more photos, or allows all of them, brings old ones into sight. Otherwise only new ones are read.
   const isAll = access === 'granted' && allowed === access
-  const lines = await collector.readPhotos(isAll ? Date.parse(last) - DAY : 0)
-  if (!collector.isOn('photos')) return
-  // They go through the same reader as a file of a shortcut, because it knows when two photos are the same one.
-  if (lines.length) await loadFiles([{ name: PHOTOS_FILE, size: lines.length, text: async () => lines.join('\n') }], { again: true })
-  await remember(NOTES.photos, `${now.toISOString()} ${access}`)
+  const lines = await inTime(collector.readPhotos(isAll ? Date.parse(last) - DAY : 0))
+  await inLine(async () => {
+    if (!collector.isOn('photos')) return
+    // They go through the same reader as a file of a shortcut, because it knows when two photos are the same one.
+    if (lines.length) await loadFiles([{ name: PHOTOS_FILE, size: lines.length, text: async () => lines.join('\n') }], { again: true })
+    await remember(NOTES.photos, `${now.toISOString()} ${access}`)
+  })
 }
 
 /**
@@ -133,13 +150,13 @@ async function round() {
   ]
   await inLine(async () => {
     await attempt('files', takeFiles)
-    if (can('steps')) await attempt('steps', takeSteps)
-    if (can('photos')) await attempt('photos', takePhotos)
     await attempt('names', keepEntries)
   })
-  if (!writing.length) return
-  await Promise.all(writing)
-  await inLine(() => attempt('files', takeFiles))
+  await Promise.all([
+    ...(can('steps') ? [attempt('steps', takeSteps)] : []),
+    ...(can('photos') ? [attempt('photos', takePhotos)] : []),
+    ...(writing.length ? [Promise.all(writing).then(() => inLine(() => attempt('files', takeFiles)))] : []),
+  ])
 }
 
 let running: Promise<void> | undefined
@@ -196,17 +213,27 @@ export const loading = makeStore<Loaded>({ status: 'idle' })
 export const progress = makeStore<LoadProgress>({ done: 0, total: 0, storing: false })
 
 const metBackups = async () => (await db.meta.get(NOTES.backups))?.value.split(' ') ?? []
-const meetBackup = async (savedAt: string) => remember(NOTES.backups, [...new Set([...await metBackups(), savedAt])].join(' '))
+const meetBackups = async (savedAt: string[]) => remember(NOTES.backups, [...new Set([...await metBackups(), ...savedAt])].join(' '))
 
 /**
  * The rules use a backup only when it is newer than the last one. This phone renews its own with every change, so the names and notes of
  * another device would nearly always be too old for it. When they come for the first time, the last one is forgotten, and the rules put
  * both together. Later on they are older ones again, or a name that was deleted here would come back every time.
+ *
+ * Gives the files to load, and which backups are new here. Those that are known stay out, because the rules take only the newest of all, and
+ * that can be a copy of this very phone, in a folder of its own next to the others.
  */
-async function makeRoomForNames(files: ReturnType<typeof readable>[]) {
-  const texts = await Promise.all(files.filter(file => fileKind(file.name) === 'backup').map(file => file.text().catch(() => '')))
-  const newest = texts.flatMap(text => parseBackup(text).backup?.savedAt ?? []).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)
-  if (newest && !(await metBackups()).includes(newest)) await db.transaction('rw', db.meta, () => db.meta.delete('backupSavedAt'))
+async function makeRoomForNames<F extends { name: string; text: () => Promise<string> }>(files: F[]) {
+  const met = await metBackups()
+  const savedAt = new Map<F, string>()
+  for (const file of files.filter(file => fileKind(file.name) === 'backup')) {
+    const found = parseBackup(await file.text().catch(() => '')).backup?.savedAt
+    if (found) savedAt.set(file, found)
+  }
+  const unmet = [...savedAt.values()].filter(moment => !met.includes(moment))
+  if (!unmet.length) return { files, unmet }
+  await db.transaction('rw', db.meta, () => db.meta.delete('backupSavedAt'))
+  return { files: files.filter(file => !met.includes(savedAt.get(file) ?? '')), unmet }
 }
 
 async function load(pick: () => Promise<File[] | undefined>, again = false) {
@@ -216,9 +243,10 @@ async function load(pick: () => Promise<File[] | undefined>, again = false) {
   loading.set({ status: 'reading' })
   try {
     const result = await inLine(async () => {
-      await makeRoomForNames(files)
-      const result = await loadFiles(files, { again, onProgress: progress.set })
-      if (result.backup?.used) await meetBackup(result.backup.savedAt)
+      const { files: toLoad, unmet } = await makeRoomForNames(files)
+      const result = await loadFiles(toLoad, { again, onProgress: progress.set })
+      // Older ones next to it are known now, too. They would only bring back what was deleted since.
+      if (result.backup?.used) await meetBackups(unmet)
       await attempt('names', keepEntries)
       return result
     })
@@ -263,7 +291,7 @@ export async function saveCopy(): Promise<string | undefined> {
         put(file.name, text)
         // It is known here, so loading it later doesn't bring back a name that was deleted since.
         const kept = file.name === BACKUP_FILE && parseBackup(text).backup?.savedAt
-        if (kept) await meetBackup(kept)
+        if (kept) await meetBackups([kept])
       }
       if (Platform.OS === 'android') {
         const days = await db.days.toArray()

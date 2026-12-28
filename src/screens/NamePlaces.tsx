@@ -14,7 +14,7 @@ import { DataMap } from '../map/DataMap'
 import { MapButton, StreetsQuestion, TiltButton } from '../map/MapParts'
 import { useTraces } from '../traces'
 import { Arrow } from '../ui/Calendar'
-import { NameForm } from '../ui/forms'
+import { NameForm, NotStored } from '../ui/forms'
 import { Icon } from '../ui/Icon'
 import { MapPage } from '../ui/MapPage'
 import { Button, Card } from '../ui/parts'
@@ -71,14 +71,16 @@ export function NamePlacesScreen({ onBack, onDay }: { onBack: () => void; onDay:
   }, [all, here, spot])
   const area = useMemo(() => (here ? [here.spot] : []), [here])
   /** When this place came up. */
-  const [cameAt, setCameAt] = useState(0)
+  const [cameAt, setCameAt] = useState(-Infinity)
+  const [failed, setFailed] = useState(false)
   const move = (to: number) => {
-    setCameAt(Date.now())
+    setCameAt(performance.now())
     setAside(false)
+    setFailed(false)
     setAt(to)
   }
   /** The next place has the same buttons in the same spots, so a double tap would answer for it, too, and nobody would notice. */
-  const once = (act: () => void) => () => { if (Date.now() - cameAt >= DOUBLE_TAP) act() }
+  const once = (act: () => void) => () => { if (performance.now() - cameAt >= DOUBLE_TAP) act() }
 
   if (!here || !spot) {
     return (
@@ -127,10 +129,15 @@ export function NamePlacesScreen({ onBack, onDay }: { onBack: () => void; onDay:
               : (
                 <Button title="Needs no name" disabled={isAside} onPress={once(() => {
                   setAside(true)
-                  void skipPlace(here.spot).then(() => move(at + 1))
+                  skipPlace(here.spot).then(() => move(at + 1), (error: unknown) => {
+                    console.error('That a place needs no name could not be stored', error)
+                    setAside(false)
+                    setFailed(true)
+                  })
                 })} />
               )}
           </View>
+          {failed && <NotStored />}
         </>
       )}
     />

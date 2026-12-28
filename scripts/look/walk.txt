@@ -5,8 +5,10 @@
 #   open page        go to a page by its address
 #   tap words        tap what says these words, or begins with them
 #   tap words (2)    the second one that says so
+#   try words        tap it only if it is there
 #   see, gone words  they have to be there, or must not be
 #   photo name       wait swipe type back    dark light    text large, text normal
+#                    Android only tells what is there once nothing moves, so nothing can be seen while a day plays
 #   allow            say yes to every question of the phone itself
 #   offline, online  without any connection, and with it again. Only on Android
 #   files            put the made-up files where the phone's own file app shows them
@@ -57,8 +59,8 @@ see Tue, Dec 22, 2026
 photo day-chosen
 tap Play the day
 wait 2
-see Pause
 photo day-playing
+ios: see Pause
 tap Today
 wait 3
 photo day-today
@@ -109,6 +111,7 @@ see days
 start
 open diary
 wait 2
+see Month,
 tap Month,
 wait 1
 photo months
@@ -135,6 +138,19 @@ wait 1
 see See all
 photo map-chosen
 tap Lisbon:
+wait 1
+gone See all
+# Whatever is chosen stays chosen while another one is tapped, and the map says nothing twice.
+tap Lisbon:
+wait 1
+tap Porto:
+wait 1
+see See all
+photo map-porto
+tap Time
+wait 1
+see See all
+tap Porto:
 wait 1
 gone See all
 tap As a list
@@ -230,6 +246,10 @@ photo dark-day
 open diary
 wait 1
 photo dark-diary
+wait 4
+photo dark-diary-later
+swipe up
+photo dark-diary-moved
 open map
 wait 5
 photo dark-map
@@ -239,6 +259,13 @@ photo dark-trends
 open data
 wait 1
 photo dark-data
+# The same again, by an app that was opened in the dark.
+start
+open diary
+wait 2
+swipe up
+swipe up
+photo dark-diary-new
 light
 
 == large
@@ -322,10 +349,13 @@ photo collect-always
 tap Steps
 allow
 wait 2
+see Nothing came from Health
 photo collect-steps
 tap Photo places
 allow
 wait 3
+ios: see Saved up to
+android: see Nothing yet
 photo collect-photos
 android: tap Screen time
 android: wait 2
@@ -390,7 +420,7 @@ wait 4
 # A trip that is gone once real days are there. The tab it is open in has to find back to its first page.
 open trip/2026-11-22
 wait 4
-see Day by day
+see Play the trip
 open data
 wait 1
 android: files
@@ -398,6 +428,9 @@ swipe up
 tap Load Traces folder
 wait 3
 photo folder-picker
+# It begins with what was open last, or with the places where folders can be.
+ios: try Browse
+ios: try On My iPhone
 ios: tap From a laptop
 ios: wait 2
 ios: photo folder-picker-2
@@ -438,8 +471,10 @@ swipe up
 tap Delete all data
 wait 1
 photo delete-question
-tap Delete everything
+ios: tap Delete everything
+android: tap DELETE EVERYTHING
 wait 3
+ios: swipe up
 see Traces deleted everything
 photo deleted
 open data

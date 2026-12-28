@@ -2,7 +2,7 @@ import SegmentedControl from '@expo/ui/community/segmented-control'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Press } from './Press'
 import { Text } from './Text'
-import { useTheme } from './theme'
+import { TOUCH, useTheme } from './theme'
 
 /** From this size of text on, words would break apart in Android's row of buttons. On an iPhone, the text in it stays as it is. */
 const LARGE = 1.3
@@ -30,7 +30,7 @@ export function Choice<T extends string>({ label, options, value, onChange }: { 
       selectedIndex={keys.indexOf(value)}
       onChange={({ nativeEvent }) => { const next = keys[nativeEvent.selectedSegmentIndex]; if (next !== undefined && next !== value) onChange(next) }}
       accessibilityLabel={label}
-      style={{ height: 40 }}
+      style={{ height: TOUCH }}
     />
   )
 }

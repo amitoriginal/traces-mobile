@@ -62,6 +62,12 @@ const steps = {
     shell('input', 'tap', String((found.left + found.right) >> 1), String((found.top + found.bottom) >> 1))
     await wait(0.7)
   },
+  try: async words => {
+    const found = await find(words, false)
+    if (!found) return
+    shell('input', 'tap', String((found.left + found.right) >> 1), String((found.top + found.bottom) >> 1))
+    await wait(1)
+  },
   see: async words => { if (!await find(words)) missing(words) },
   gone: async words => { if (await find(words, false)) { problems.push(`still there: ${words}`); console.log(`   STILL THERE: ${words}`) } },
   photo: name => writeFileSync(`${OUT}/${name}.png`, execFileSync(ADB, ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 })),

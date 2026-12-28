@@ -167,7 +167,6 @@ export function DataScreen() {
       <Stack.Screen options={{ title: 'Data', headerLargeTitle: true }} />
       <Page>
         <SampleNotice inData />
-        <LoadNotice onFiles={go('/files')} />
         <Card title={`Saved by this ${PHONE}`} note={`Everything stays on this ${PHONE}.`}>
           <Lines>
             {[
@@ -176,6 +175,8 @@ export function DataScreen() {
             ]}
           </Lines>
         </Card>
+        {/* Where the button was that began it, because at the top of the page nobody would see it. */}
+        <LoadNotice onFiles={go('/files')} />
         {isSample && (
           <Card title="Do you have a Traces folder?" note="Files are read on this device and never uploaded.">
             <Text look="small" tone="soft">If shortcuts or another phone already saved your days, bring them along.</Text>

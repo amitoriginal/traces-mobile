@@ -130,7 +130,7 @@ export function AboutPage() {
         <Text look="title">Traces</Text>
         <Text>Where the days go.</Text>
         <Text look="small" tone="soft">Version {VERSION}</Text>
-        <Text look="note" tone="soft">Up to date with the web app of {formatDay(WEB_APP.date, { day: 'numeric', month: 'long', year: 'numeric' })} ({WEB_APP.commit})</Text>
+        <Text look="note" tone="soft" style={styles.centered}>Up to date with the web app of {formatDay(WEB_APP.date, { day: 'numeric', month: 'long', year: 'numeric' })} ({WEB_APP.commit})</Text>
       </View>
       <Card style={[styles.privacy, { borderColor: theme.data.places }]}>
         <View style={styles.title}><Icon name="shield" size={26} color={theme.data.places} /><Text look="head" accessibilityRole="header">Private by design</Text></View>
@@ -189,6 +189,7 @@ export function ShortcutsPage() {
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   file: { paddingVertical: 8, gap: 2 },
+  centered: { textAlign: 'center' },
   about: { alignItems: 'center', gap: 4, paddingVertical: 14 },
   icon: { width: 84, height: 84, marginBottom: 8 },
   privacy: { borderWidth: 1, gap: 14 },
