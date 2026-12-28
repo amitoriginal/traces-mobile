@@ -1,6 +1,6 @@
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
 import { useEffect, type ReactNode } from 'react'
-import { Platform } from 'react-native'
+import { Platform, PlatformColor } from 'react-native'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { forgetPart } from '../../remembered'
 import { HAS_GLASS } from '../../ui/Glass'
@@ -53,6 +53,16 @@ function BelowStatusBar({ children }: { children: ReactNode }) {
   return <Page style={Platform.OS === 'android' && { paddingTop: top }}>{children}</Page>
 }
 
+/**
+ * An iPhone colors a title by itself, for light and dark. Without this, the router would tell it anew when the phone turns dark, and the bar of
+ * a tab that is out of sight then loses its glass and the blur that keeps the title readable.
+ */
+const BY_ITSELF = {
+  // The router takes it as it is. Only its type knows nothing but words.
+  headerTintColor: Platform.OS === 'ios' ? (PlatformColor('label') as unknown as string) : undefined,
+  unstable_nativeProps: { headerConfig: { experimental_userInterfaceStyle: 'unspecified' as const } },
+}
+
 /** The pages of one tab, one on top of the other. Each tab keeps its own, and a swipe from the edge leads back. */
 export default function TabStack({ segment }: { segment: keyof typeof PAGES }) {
   const theme = useTheme()
@@ -62,13 +72,12 @@ export default function TabStack({ segment }: { segment: keyof typeof PAGES }) {
       <Stack
         screenOptions={{
           contentStyle: { backgroundColor: theme.page },
-          headerTintColor: theme.ink as string,
           headerBackButtonDisplayMode: 'minimal',
           headerShadowVisible: false,
           ...(Platform.OS === 'ios'
             // Since iOS 26, a page runs on below its title, and the system keeps the title readable.
-            ? { headerTransparent: true, headerLargeTitleShadowVisible: false, ...(HAS_GLASS ? {} : { headerBlurEffect: 'systemChromeMaterial' as const }) }
-            : { headerStyle: { backgroundColor: theme.page as string } }),
+            ? { ...BY_ITSELF, headerTransparent: true, headerLargeTitleShadowVisible: false, ...(HAS_GLASS ? {} : { headerBlurEffect: 'systemChromeMaterial' as const }) }
+            : { headerTintColor: theme.ink as string, headerStyle: { backgroundColor: theme.page as string } }),
         }}
       >
         {PAGES[segment].map(({ name, options }) => <Stack.Screen key={name} name={name} options={options} />)}

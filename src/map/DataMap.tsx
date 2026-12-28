@@ -8,6 +8,7 @@ import { BaseMap, type MapHandle, type Seen } from './BaseMap'
 import { projector, shownBy, type Covered, type Position } from './camera'
 import { Reachable } from './Reachable'
 import { circleAt } from './touch'
+import { useTaps } from './useTaps'
 
 /** From this zoom on, a city no longer fits on the screen, so single places are more useful than whole areas. */
 const CLOSE_ZOOM = 8.5
@@ -39,6 +40,7 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
   onMove?: (window: MapWindow) => void
 }) {
   const { fontScale } = useWindowDimensions()
+  const taps = useTaps()
   const [seen, setSeen] = useState<Seen>()
   /** The last view in which the map stood still. What only matters then isn't worked out for every picture on the way. */
   const [settled, setSettled] = useState<Seen>()
@@ -71,9 +73,7 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
     if (!seen) return
     const project = projector(seen.view, seen.size)
     const bubble = bubbles[circleAt(bubbles.map(b => ({ ...project(b), radius: sizeOf(b) / 2 })), point) ?? -1]
-    // When a circle that was tapped changes its size, an iPhone tells the map about that tap again. So this never closes one.
-    if (Platform.OS === 'ios') onChoose(bubble)
-    else choose(bubble)
+    choose(bubble)
   }
   return (
     <BaseMap
@@ -82,7 +82,8 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
       closest={closest}
       covered={covered}
       still={still}
-      onPress={press}
+      onTouch={taps.begin}
+      onPress={point => taps.once(() => press(point))}
       onSeen={(now, _, isOver) => {
         setSeen(now)
         if (!isOver && settled) return
@@ -94,7 +95,7 @@ export function DataMap({ ref, bubbles, areas, color, chosen, closest = AREA_CLO
       {({ complete }) => (
         <Circles
           {...{ bubbles, color, chosen, covered, seen, widths, nameHeight, sizeOf, press }}
-          onChoose={choose}
+          onChoose={bubble => taps.once(() => choose(bubble))}
           named={bubbles.filter((b, i) => b.ownName || b.id === chosen || (i < MOST_NAMES && b.kind === 'area' && !complete))}
           onWidth={(id, width) => setWidths(now => (now[id] === width ? now : { ...now, [id]: width }))}
         />

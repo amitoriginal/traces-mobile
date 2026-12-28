@@ -21,7 +21,7 @@ export interface Seen { view: View; size: Size }
  * The map below everything. `closest` is how far it zooms in by itself, and `covered` what floats on it. With `still`, one finger
  * scrolls the page and doesn't move the map, as in a list. Two fingers still zoom.
  */
-export function BaseMap({ ref, places, closest, covered, still = false, onSeen, onPress, over, children }: {
+export function BaseMap({ ref, places, closest, covered, still = false, onSeen, onTouch, onPress, over, children }: {
   ref?: Ref<MapHandle>
   /** Where the map begins. */
   places: Position[]
@@ -30,6 +30,8 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
   still?: boolean
   /** The map shows something else now. `byHand` says that a finger moved it, and `isOver` that it stands still again. */
   onSeen?: (seen: Seen, byHand: boolean, isOver: boolean) => void
+  /** A finger came down on the map, or on something that stands there. */
+  onTouch?: () => void
   /** The map was tapped, at a point in the map. */
   onPress?: (point: [x: number, y: number]) => void
   /** What lies over the map without being a part of it. */
@@ -88,7 +90,7 @@ export function BaseMap({ ref, places, closest, covered, still = false, onSeen, 
   const [first] = useState(() => places)
   const start = size && lookAtAll(first, closest, { size, covered, tilted })
   return (
-    <Box style={StyleSheet.absoluteFill} onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
+    <Box style={StyleSheet.absoluteFill} onTouchStart={onTouch} onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
       {size && drawing.style && (
         // Its own words are about the library and its compass. What someone can do here is in `over`.
         <Box accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>

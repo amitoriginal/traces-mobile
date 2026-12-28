@@ -102,7 +102,8 @@ Every push runs lint, tests, build, and the tests in Swift for the iPhone's visi
 - An Android build on Windows fails, because its paths get longer than 260 characters. It works on Linux and on GitHub.
 - `Color.android.dynamic` names the colors of the mode the phone is in at that moment, so they are looked up once for light and once for
   dark (`src/ui/theme.ts`).
-- **A phone turns dark while the app is open,** and only half of it follows by itself. Titles need the `ThemeProvider` in `src/app/_layout.tsx`, small glass
+- **A phone turns dark while the app is open,** and only half of it follows by itself. On Android, titles need the `ThemeProvider` in `src/app/_layout.tsx`.
+  On an iPhone they have to be left alone (`BY_ITSELF` in the layout of the tabs), or a tab that is out of sight loses the glass and the blur of its title. Small glass
   needs a dark tint (`src/ui/Glass.tsx`), and what Android draws by itself has to be made again (`theme.mode` as its key). The part `dark` of the walk
   turns the phone dark after all tabs were opened, so this shows.
 - Text in icons grows with the size set on the phone and outgrows its frame. So icons are drawn, and only grow a little (`src/ui/Icon.tsx`).

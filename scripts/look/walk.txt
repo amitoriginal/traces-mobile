@@ -40,7 +40,8 @@ photo day-2
 swipe up
 swipe up
 photo day-3
-tap Show each hour
+# Only a day with several hours on screen in a row has it, and the made-up days move with today.
+try Show each hour
 wait 1
 photo day-hours
 swipe up
@@ -435,6 +436,7 @@ tap Load Traces folder
 wait 3
 photo folder-picker
 # It begins with what was open last, or with the places where folders can be.
+ios: wait 6
 ios: try Browse
 ios: try On My iPhone
 ios: tap From a laptop

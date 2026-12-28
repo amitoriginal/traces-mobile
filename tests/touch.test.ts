@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { boxAt, circleAt } from '../src/map/touch'
+import { boxAt, circleAt, oneAnswer } from '../src/map/touch'
 
 const large = { x: 100, y: 100, radius: 32 }
 const small = { x: 120, y: 100, radius: 9 }
@@ -32,4 +32,18 @@ it('takes the number nearest to the finger, also when it is missed by a little',
   expect(boxAt(boxes, [30, 40])).toBeUndefined()
   expect(boxAt([undefined], [30, 40])).toBeUndefined()
   expect(boxAt([], [30, 40])).toBeUndefined()
+})
+
+it('one tap gets one answer, also when the phone tells about it twice or much later', () => {
+  const taps = oneAnswer()
+  expect(taps.isFirst(5)).toBe(false)
+  taps.begin(100)
+  expect(taps.isFirst(180)).toBe(true)
+  expect(taps.isFirst(181)).toBe(false)
+  // The same circle again closes it.
+  taps.begin(900)
+  expect(taps.isFirst(980)).toBe(true)
+  // Another layer is chosen, and the circle gets smaller. No finger was on the map for that.
+  taps.begin(2000)
+  expect(taps.isFirst(9000)).toBe(false)
 })

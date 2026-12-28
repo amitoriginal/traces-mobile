@@ -11,6 +11,7 @@ import { BaseMap, type MapHandle, type Seen } from './BaseMap'
 import { projector, rolled, unrolled, type Covered, type Position } from './camera'
 import { Reachable } from './Reachable'
 import { boxAt } from './touch'
+import { useTaps } from './useTaps'
 
 /** How far the map zooms in by itself, on a day and on a stop that is tapped. */
 const CLOSEST = 15
@@ -47,6 +48,7 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
   const map = useRef<MapHandle>(null)
   const theme = useTheme()
   const { fontScale } = useWindowDimensions()
+  const taps = useTaps()
   const { day, route, stops } = story
   const [seen, setSeen] = useState<Seen>()
   /** The last view in which the map stood still. */
@@ -143,7 +145,8 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
       closest={CLOSEST}
       covered={covered}
       still={still}
-      onPress={press}
+      onTouch={taps.begin}
+      onPress={point => taps.once(() => press(point))}
       onSeen={(view, byHand, isOver) => {
         setSeen(view)
         if (isOver || !settled) setSettled(view)
@@ -167,7 +170,7 @@ export function DayMap({ story, minute, focus, open, onStop, covered, still, fin
       {signs.map(({ i, place, others, isOpen, onPress }) => {
         const toLeft = drawn?.boxes[i]?.toLeft ?? false
         return (
-          <Marker key={keyOf(i)} id={keyOf(i)} lngLat={at(place)} anchor={toLeft ? 'right' : 'left'} offset={[toLeft ? DOT / 2 : -DOT / 2, 0]} style={{ zIndex: i + 1 }} onPress={onPress}>
+          <Marker key={keyOf(i)} id={keyOf(i)} lngLat={at(place)} anchor={toLeft ? 'right' : 'left'} offset={[toLeft ? DOT / 2 : -DOT / 2, 0]} style={{ zIndex: i + 1 }} onPress={() => taps.once(onPress)}>
             <View style={[styles.stop, toLeft && styles.toLeft]}>
               <View
                 style={[styles.stop, toLeft && styles.toLeft]}

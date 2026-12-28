@@ -19,3 +19,24 @@ export function boxAt(boxes: ({ left: number; right: number; top: number; bottom
   const nearest = away.indexOf(Math.min(...away))
   return away[nearest]! <= REACH / 2 ? nearest : undefined
 }
+
+/** How long after a finger came down the map can still tell about it, in milliseconds. */
+const PATIENCE = 1000
+
+/**
+ * One answer for one tap. An iPhone can tell about the same one twice, once for the circle and once for the map below it, so the second
+ * would undo the first. It even tells the map about an old tap again, when a circle that was tapped changes its size.
+ */
+export function oneAnswer() {
+  let began = -Infinity
+  let answered = -Infinity
+  return {
+    begin: (now: number) => { began = now },
+    /** Whether this is the first that is heard of the last tap. */
+    isFirst: (now: number) => {
+      if (answered >= began || now - began > PATIENCE) return false
+      answered = now
+      return true
+    },
+  }
+}

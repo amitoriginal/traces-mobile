@@ -188,7 +188,18 @@ final class Look: XCTestCase {
     for _ in 0..<8 {
       pause(1.5)
       guard let (_, place, found) = nextAnswer(answers, in: [system, app]) else { return }
-      tap(found, in: place)
+      if found.words == "Turn On All" { turnOnAll(in: place) } else { tap(found, in: place) }
+    }
+  }
+
+  /// The page of Health belongs to another app, and a tap at a point doesn’t always reach it.
+  private func turnOnAll(in place: XCUIApplication) {
+    let all = place.staticTexts["Turn On All"].firstMatch
+    if all.exists { all.tap() }
+    pause(1)
+    for button in place.switches.allElementsBoundByIndex where button.value as? String == "0" {
+      button.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+      pause(0.4)
     }
   }
 
