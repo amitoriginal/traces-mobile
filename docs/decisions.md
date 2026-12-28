@@ -82,7 +82,7 @@ and Android makes half an hour of it for every app in the background. `Stays.kt`
 last seen at a place, and every three hours that they are still there. A stop of less than half an hour can be missed.
 
 Work that repeats every 15 minutes makes sure that Android still tells, and asks for the position itself when nothing came for 40 minutes. At first there was only this work. But
-Android gives an app that nobody opened for two days three turns a day for it, and nobody opens an app every day that collects by itself. A review found that in
+Android gives an app that nobody opened for some days only a few turns a day for it, and nobody opens an app every day that collects by itself. A review found that in
 Android's own code, before anyone lost a place.
 
 Turned down: asking to be left out of the battery's rules, because Google Play [allows that question](https://developer.android.com/training/monitoring-device-state/doze-standby#support_for_other_use_cases)

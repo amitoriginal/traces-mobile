@@ -49,7 +49,7 @@ native part (`Switches`), because it runs while the app is closed.
 - `modules/traces-collector/tests/main.swift` goes through visits as iOS reports them. It needs only Swift, and runs on GitHub with every push.
 - Everything else in Swift is only compiled on GitHub's Mac (`gh workflow run iphone.yml`). Nobody can make a visit happen in a simulator, so the first real iPhone has to show
   that it works.
-- An emulator shows whether places come without anyone opening the app: `adb shell am set-standby-bucket io.github.amitoriginal.traces rare`, close the app, `adb emu geo fix <lon> <lat>`,
+- An emulator shows whether places come without anyone opening the app: close the app, `adb shell am kill io.github.amitoriginal.traces`, `adb emu geo fix <lon> <lat>`,
   and look into `files/Traces` after half an hour.
 - A new permission needs its reason in `app.json` or `AndroidManifest.xml`, a row in [docs/phones.md](../../docs/phones.md), and words on the Data tab for when it is
   refused.
